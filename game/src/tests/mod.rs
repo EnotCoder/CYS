@@ -576,6 +576,80 @@ fn fixed_door_starts_aligned_and_with_one_sized_path() {
     assert_eq!(size, Some((2.0 * DOOR_QUAD_X_SCALE, 2.0)));
 }
 
+#[test]
+fn fixed_power_plant_exists_beside_the_right_wall() {
+    use crate::core::constants::{
+        POWER_PLANT_SIZE, POWER_PLANT_TEX_ON, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN, WORLD_OFFSET_X,
+        WORLD_OFFSET_Y, Z_DECOR,
+    };
+    use crate::data::objects;
+    use cys_engine::ecs::ObjectOrigin;
+    use image::GenericImageView;
+    use specs::WorldExt;
+
+    let mut ecs = helpers::ecs_with_map();
+    let handle = objects::find_fixed(&ecs, objects::FIXED_POWER_PLANT)
+        .expect("электростанция не создана как fixed-объект");
+    let group = ecs
+        .world
+        .read_resource::<crate::GroupInfoResource>()
+        .groups
+        .get(&handle.group_id())
+        .cloned()
+        .expect("нет группы электростанции");
+
+    assert_eq!(group.name, objects::FIXED_POWER_PLANT);
+    assert_eq!(group.origin, ObjectOrigin::Level);
+    assert!(!group.rules.placeable);
+    assert!(!group.rules.removable);
+    assert_eq!((group.pos_x, group.pos_y), (POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN));
+    assert_eq!(
+        (group.width, group.height),
+        (POWER_PLANT_SIZE[0], POWER_PLANT_SIZE[1])
+    );
+    assert_eq!(group.entities.len(), 1, "объект 3×2 должен быть одним квадом");
+
+    let map = crate::data::map::image_map::cached_map();
+    let col = (POWER_PLANT_X_MIN - WORLD_OFFSET_X as i32) as usize;
+    let row = (WORLD_OFFSET_Y as i32 - POWER_PLANT_Y_MIN) as usize;
+    assert_eq!(map.token_at(col - 1, row), Some("W"), "справа от стены");
+    assert_eq!(map.token_at(col, row), Some("."), "объект стоит на траве");
+
+    let entity = group.entities[0];
+    {
+        let transforms = ecs.world.read_storage::<crate::Transform>();
+        let transform = transforms.get(entity).expect("нет трансформа электростанции");
+        let cx = POWER_PLANT_X_MIN as f32 + (POWER_PLANT_SIZE[0] as f32 - 1.0) * 0.5;
+        let cy = POWER_PLANT_Y_MIN as f32 + (POWER_PLANT_SIZE[1] as f32 - 1.0) * 0.5;
+        assert!((transform.position[0] - cx).abs() < 0.001);
+        assert!((transform.position[1] - cy).abs() < 0.001);
+        assert_eq!(transform.position[2], Z_DECOR);
+    }
+    {
+        let sprites = ecs.world.read_storage::<crate::SpriteComponent>();
+        let sprite = sprites.get(entity).expect("нет спрайта электростанции");
+        let (base, size) = crate::Sprite::split_sized_path(sprite.texture_path.as_ref());
+        assert_eq!(base, POWER_PLANT_TEX_ON);
+        assert_eq!(
+            size,
+            Some((POWER_PLANT_SIZE[0] as f32, POWER_PLANT_SIZE[1] as f32))
+        );
+    }
+    let bytes = crate::core::asset::load_bytes(POWER_PLANT_TEX_ON)
+        .expect("текстура электростанции отсутствует");
+    assert_eq!(
+        image::load_from_memory(&bytes).unwrap().dimensions(),
+        (48, 32),
+        "текстура должна быть 3×2 клетки по 16 px"
+    );
+
+    assert_eq!(
+        objects::click(&mut ecs, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN),
+        objects::ClickResult::Highlight
+    );
+    assert!(!objects::remove(&mut ecs, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN));
+}
+
 // ========================================================================
 //  Поиск пути (A*)
 // ========================================================================

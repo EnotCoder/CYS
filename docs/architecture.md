@@ -119,7 +119,8 @@ texture, price). `data::placement` decides whether a cell accepts an object;
 `spawn_player` / `spawn_fixed` / `click` / `remove` facade: player objects are
 placeable and removable, fixed objects exist from level load and reject both.
 The shop door is a fixed `door_shop` object drawn as one 2×2 quad; the `E` map
-token remains only for walkability.
+token remains only for walkability. A second fixed object, `power_plant`, is a
+3×2 quad just east of the shop's right wall. It has no behaviour yet.
 
 ## Input abstraction
 

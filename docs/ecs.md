@@ -85,7 +85,7 @@ sequences per sprite using `anim_fps` and `anim_loop`.
 `add_object` splits a W×H object into W·H entities, one per cell, each with
 `GroupComponent { group, offset }` and a frame shifted by the offset. When the
 atlas is `[1, 1]`, it creates a single stretched `path@WxH` sprite instead —
-that is how the fixed `door_shop` is drawn. This keeps the renderer dumb: every
+that is how the fixed `door_shop` and the 3×2 `power_plant` are drawn. This keeps the renderer dumb: every
 sprite is still an ordinary quad. Texture-pack overrides are applied here at
 creation time and again by `apply_texture_pack`; `box` and `rack` keep their
 food-driven vanilla paths and are never animated by a pack.

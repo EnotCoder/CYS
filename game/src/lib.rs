@@ -28,7 +28,7 @@ pub use cys_engine::{
 };
 pub use data::objects::{
     click, find_at, find_fixed, remove, spawn_fixed, spawn_level_objects, spawn_player,
-    ClickResult, FIXED_DOOR_SHOP,
+    ClickResult, FIXED_DOOR_SHOP, FIXED_POWER_PLANT,
 };
 pub use ecs::components::*;
 pub use ecs::{EcsAdapter, GroupComponent, GroupInfoResource};

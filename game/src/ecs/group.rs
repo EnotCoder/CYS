@@ -92,7 +92,14 @@ impl EcsAdapter {
         if spanning {
             let cx = x as f32 + (width as f32 - 1.0) * 0.5 + def.offset[0];
             let cy = y as f32 + (height as f32 - 1.0) * 0.5 + def.offset[1];
-            let render_path = format!("{}@{}x{}", texture_path, width, height);
+            let render_path = if crate::Sprite::split_sized_path(&texture_path)
+                .1
+                .is_some()
+            {
+                texture_path.clone()
+            } else {
+                format!("{}@{}x{}", texture_path, width, height)
+            };
             let entity = self
                 .world
                 .create_entity()

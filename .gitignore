@@ -2,8 +2,7 @@
 /dist
 .env
 data/
-!src/data/
-!src/data/map/
-!src/data/map/image_map.rs
+!game/src/data/
+!game/src/data/**
 *.json
 !assets/**/*.json

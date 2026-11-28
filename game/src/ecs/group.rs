@@ -8,17 +8,13 @@
 // ========================================================================
 
 use crate::ecs::adapter::EcsAdapter;
-use crate::ecs::components::{SpriteComponent, Transform};
+use crate::ecs::components::{ObjectTag, SpriteComponent, Transform};
 use crate::{GroupComponent, GroupInfo, GroupInfoResource};
+use cys_engine::ecs::{ObjectDef, ObjectHandle, ObjectOrigin, ObjectRules};
 use specs::{Builder, WorldExt};
 use std::sync::Arc;
 
 impl EcsAdapter {
-    // ====================================================================
-    //  add_group_object: Создаёт групповой объект (несколько сущностей).
-    //  Ширина/высота определяют, сколько тайлов занимает объект.
-    //  Возвращает уникальный group_id, по которому объект можно найти/удалить.
-    // ====================================================================
     pub fn add_group_object(
         &mut self,
         x: i32,
@@ -34,54 +30,74 @@ impl EcsAdapter {
         animated: bool,
         frame_paths: &[&str],
     ) -> u32 {
-        let group_id = self.next_group_id;
-        self.next_group_id += 1;
-
-        use crate::core::texture_pack as pack;
-        let stateful = name == "box" || name == "rack";
-        let texture_path = if stateful {
-            texture_path.to_string()
-        } else {
-            pack::object_texture(name, texture_path)
-        };
-        let base_frame = pack::object_frame(name, base_frame);
-        let tex_count = pack::object_atlas(name, tex_count);
-        let animated = if stateful {
-            false
-        } else {
-            pack::object_animated(name, animated)
-        };
-        let frames = pack::object_frames(name, frame_paths);
-        let anim_fps = pack::object_fps(name);
-        let anim_loop = pack::object_loop(name);
-        let frame_paths = &frames;
-
-        let mut entities = Vec::with_capacity((width * height) as usize);
-        // Слой зависит от типа: ковры лежат под светом, свет — под декором
-        // (см. карту Z-констант).
-        let z: f32 = if is_carpet {
+        let z = if is_carpet {
             crate::core::constants::Z_CARPET
         } else if is_light {
             crate::core::constants::Z_LIGHT
         } else {
             crate::core::constants::Z_DECOR
         };
+        let def = ObjectDef {
+            name: name.to_string(),
+            origin: ObjectOrigin::Player,
+            rules: ObjectRules::player(),
+            pos: [x, y],
+            size: [width, height],
+            texture: texture_path.to_string(),
+            frame: base_frame,
+            atlas: tex_count,
+            offset: [0.0, 0.0],
+            z,
+            is_carpet,
+            is_light,
+            animated,
+            frame_paths: frame_paths.iter().map(|path| (*path).to_string()).collect(),
+        };
+        self.add_object(&def).group_id()
+    }
 
-        // Объект из ОДНОЙ текстуры (texture_count == [1,1]), но занимающий
-        // несколько клеток (например, big_lamp 1×2): рисуем ЕДИНСТВЕННЫЙ
-        // спрайт, растянутый на весь прямоугольник footprint через путь
-        // «path@WxH» (поддерживается в Sprite::new). Так текстура не дублируется
-        // по клеткам, а охватывает весь объект целиком.
+    pub fn add_object(&mut self, def: &ObjectDef) -> ObjectHandle {
+        let group_id = self.next_group_id;
+        self.next_group_id += 1;
+
+        use crate::core::texture_pack as pack;
+        let x = def.pos[0];
+        let y = def.pos[1];
+        let width = def.size[0].max(1);
+        let height = def.size[1].max(1);
+        let name = def.name.as_str();
+        let stateful = name == "box" || name == "rack";
+        let texture_path = if stateful {
+            def.texture.clone()
+        } else {
+            pack::object_texture(name, &def.texture)
+        };
+        let base_frame = pack::object_frame(name, def.frame);
+        let tex_count = pack::object_atlas(name, def.atlas);
+        let animated = if stateful {
+            false
+        } else {
+            pack::object_animated(name, def.animated)
+        };
+        let frame_refs: Vec<&str> = def.frame_paths.iter().map(String::as_str).collect();
+        let frames = pack::object_frames(name, &frame_refs);
+        let anim_fps = pack::object_fps(name);
+        let anim_loop = pack::object_loop(name);
+
+        let mut entities = Vec::with_capacity((width * height) as usize);
+        let tag = ObjectTag {
+            name: def.name.clone(),
+        };
         let spanning = width * height > 1 && tex_count == [1, 1];
         if spanning {
-            let cx = x as f32 + (width as f32 - 1.0) / 2.0;
-            let cy = y as f32 + (height as f32 - 1.0) / 2.0;
+            let cx = x as f32 + (width as f32 - 1.0) * 0.5 + def.offset[0];
+            let cy = y as f32 + (height as f32 - 1.0) * 0.5 + def.offset[1];
             let render_path = format!("{}@{}x{}", texture_path, width, height);
             let entity = self
                 .world
                 .create_entity()
                 .with(Transform {
-                    position: [cx, cy, z],
+                    position: [cx, cy, def.z],
                 })
                 .with(SpriteComponent {
                     texture_path: Arc::from(render_path.as_str()),
@@ -90,25 +106,28 @@ impl EcsAdapter {
                     scale: 1.0,
                     alpha: 1.0,
                     animated,
-                    frame_paths: frame_paths.clone(),
+                    frame_paths: frames.clone(),
                     current_frame: 0,
                     anim_fps,
                     anim_loop,
                     anim_timer: 0.0,
                 })
                 .with(GroupComponent { group_id })
+                .with(tag)
                 .build();
             entities.push(entity);
         } else {
-            // На каждую клетку объекта создаём отдельную сущность; кадр атласа
-            // сдвигается на номер ячейки, чтобы многоклеточная текстура складывалась.
             for i in 0..width {
                 for j in 0..height {
                     let entity = self
                         .world
                         .create_entity()
                         .with(Transform {
-                            position: [(x + i) as f32, (y + j) as f32, z],
+                            position: [
+                                (x + i) as f32 + def.offset[0],
+                                (y + j) as f32 + def.offset[1],
+                                def.z,
+                            ],
                         })
                         .with(SpriteComponent {
                             texture_path: Arc::from(texture_path.as_str()),
@@ -120,21 +139,20 @@ impl EcsAdapter {
                             scale: 1.0,
                             alpha: 1.0,
                             animated,
-                            frame_paths: frame_paths.clone(),
+                            frame_paths: frames.clone(),
                             current_frame: 0,
                             anim_fps,
                             anim_loop,
                             anim_timer: 0.0,
                         })
                         .with(GroupComponent { group_id })
+                        .with(tag.clone())
                         .build();
                     entities.push(entity);
                 }
             }
         }
 
-        // Метаданные группы сохраняем в ресурс: размеры и позиция нужны
-        // для поиска по координатам и для проверок размещения.
         self.world
             .write_resource::<GroupInfoResource>()
             .groups
@@ -142,17 +160,19 @@ impl EcsAdapter {
                 group_id,
                 GroupInfo {
                     entities,
-                    name: name.to_string(),
+                    name: def.name.clone(),
                     width,
                     height,
                     pos_x: x,
                     pos_y: y,
-                    is_carpet,
-                    is_light,
+                    is_carpet: def.is_carpet,
+                    is_light: def.is_light,
+                    origin: def.origin,
+                    rules: def.rules,
                 },
             );
 
-        group_id
+        ObjectHandle(group_id)
     }
 
     // ====================================================================
@@ -184,6 +204,8 @@ impl EcsAdapter {
                 .write_resource::<GroupInfoResource>()
                 .groups
                 .remove(&group_id);
+            self.fixed_handles
+                .retain(|_, handle| *handle != ObjectHandle(group_id));
         }
     }
 

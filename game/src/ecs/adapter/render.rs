@@ -9,10 +9,9 @@
 
 use super::SpriteRenderData;
 use crate::core::constants::{
-    DOOR_FADE_RAMP, DOOR_TILE_X_SCALE, DOOR_TILE_Y_SCALE, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX,
-    DOOR_Y_MIN, TILE_HALF, Z_CARPET, Z_CURSOR, Z_DECOR, Z_DOOR, Z_LIGHT, Z_MAP, Z_NPC, Z_WEATHER,
+    DOOR_FADE_RAMP, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN, TILE_HALF, Z_CARPET, Z_CURSOR,
+    Z_DECOR, Z_LIGHT, Z_MAP, Z_NPC, Z_WEATHER,
 };
-use crate::data::map::{door_cells, door_frame_for_cell, door_texture_for_step};
 use crate::ecs::components::{
     FenceComponent, FoodStorage, ObjectTag, Rotation, ShopperTag, SpriteComponent, Transform,
 };
@@ -299,38 +298,7 @@ impl super::EcsAdapter {
         }
     }
 
-    // Текстура двери магазина по прогрессу анимации. Дверь — четыре тайла
-    // карты с токеном "E", у каждого свой кадр в атласе 2x2, поэтому
-    // подменяем и путь, и кадр: четыре кадра вместе снова собирают
-    // цельный проём. Шаг 0 = закрыта, шаг 3 = открыта.
     pub fn update_door_textures(&mut self, step: i32) {
-        let base = door_texture_for_step(step);
-        let sized = format!("{}@{}x{}", base, DOOR_TILE_X_SCALE, DOOR_TILE_Y_SCALE);
-        for (x, y) in door_cells() {
-            let Some(&entity) = self.map_entities.get(&(x, y)) else {
-                continue;
-            };
-            self.set_door_cell_frame(entity, door_frame_for_cell(x, y));
-            self.update_sprite_texture(entity, &sized);
-        }
-    }
-
-    // Кадр атласа 2x2 для одной клетки двери.
-    pub fn set_door_cell_frame(&mut self, entity: specs::Entity, frame: [i32; 2]) {
-        if let Some(sprite) = self
-            .world
-            .write_storage::<SpriteComponent>()
-            .get_mut(entity)
-        {
-            sprite.texture_frame = frame;
-        }
-    }
-
-    // Полная настройка клетки двери: свой кадр атласа 2x2 и слой Z_DOOR
-    // (поверху покупателей). Вызывается везде, где создаются тайлы карты —
-    // и при загрузке, и при восстановлении уровня из кэша.
-    pub fn apply_door_cell(&mut self, entity: specs::Entity, x: i32, y: i32) {
-        self.set_door_cell_frame(entity, door_frame_for_cell(x, y));
-        self.update_transform_z(entity, Z_DOOR);
+        crate::data::objects::set_door_step(self, step);
     }
 }

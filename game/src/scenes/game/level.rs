@@ -14,16 +14,14 @@ use crate::core::constants::*;
 use crate::data::map::{
     is_floor_tile, is_wall_tile, load_basement_to_ecs, load_map_to_ecs, load_walkable_cells,
 };
-use crate::data::{
-    attach_point_light, is_carpet_name, is_flower_name, is_light_name, is_outdoor_name,
-    is_wall_decor_name, make_slot,
-};
+use crate::data::{attach_point_light, make_slot};
 use crate::ecs::components::{
     BasementPlaced, BusyCassas, FenceComponent, FoodStorage, Money, ObjectTag, ShopOwned, TotalFood,
 };
 use crate::ui::text_renderer::TextRenderer;
 use crate::EcsAdapter;
 use crate::GroupInfoResource;
+use cys_engine::ecs::ObjectOrigin;
 use serde::{Deserialize, Serialize};
 use specs::WorldExt;
 use std::collections::HashMap;
@@ -56,7 +54,7 @@ impl GameScene {
         // Перебираем все группы объектов и собираем их параметры
         for (_, group) in &groups.groups {
             let name = &group.name;
-            if name.is_empty() {
+            if name.is_empty() || group.origin != ObjectOrigin::Player {
                 continue;
             }
 
@@ -115,16 +113,13 @@ impl GameScene {
             ecs.original_tokens = state.original_tokens.clone();
             if level == -1 {
                 // Подвал по-прежнему состоит из отдельных спрайтов на клетку.
-                // Через spawn_map_tile, а не напрямую: он же ставит клеткам
-                // двери её кадр атласа и слой Z_DOOR.
                 for (pos, _) in ecs.original_tokens.clone() {
                     let token = ecs.original_tokens.get(&pos).cloned().unwrap_or_default();
                     let (wx, wy) = (pos.0 as f32, pos.1 as f32);
                     crate::data::map::spawn_map_tile(ecs, &token, wx, wy, pos.0, pos.1);
                 }
             } else {
-                // Основная карта — один фон + отдельные тайлы двери. Дверь
-                // создаётся внутри load_map_to_ecs, повторно её трогать нельзя.
+                // Основная карта — один фон; fixed-объекты создаёт load_map_to_ecs.
                 crate::data::map::load_map_to_ecs(ecs);
                 // load_map_to_ecs наполнил сетки из картинки — вернуть сохранённые.
                 ecs.map_grid = state.map_grid.clone();
@@ -155,26 +150,10 @@ impl GameScene {
             }
             // Восстанавливаем размещённые объекты: спрайты, теги, хранилища еды
             for obj in &state.objects {
-                let slot = make_slot(&obj.slot_name);
-                let is_carpet = is_carpet_name(&obj.slot_name);
-                let is_light = is_light_name(&obj.slot_name);
-                let _is_outdoor = is_outdoor_name(&obj.slot_name);
-                let _is_flower = is_flower_name(&obj.slot_name);
-                let _is_wall_decor = is_wall_decor_name(&obj.slot_name);
-                let new_group_id = ecs.add_group_object(
-                    obj.x,
-                    obj.y,
-                    slot.obj.width,
-                    slot.obj.height,
-                    &obj.slot_name,
-                    slot.obj.path,
-                    slot.obj.texture_frame,
-                    slot.obj.texture_count,
-                    is_carpet,
-                    is_light,
-                    slot.obj.animated,
-                    slot.obj.frame_paths,
-                );
+                let new_group_id =
+                    crate::data::objects::spawn_player(ecs, &obj.slot_name, obj.x, obj.y)
+                        .map(|handle| handle.group_id())
+                        .unwrap_or_default();
                 let groups = ecs.world.read_resource::<GroupInfoResource>();
                 if let Some(info) = groups.groups.get(&new_group_id) {
                     // Вешаем ObjectTag на все сущности группы, чтобы при сохранении

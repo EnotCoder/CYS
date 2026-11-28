@@ -8,7 +8,7 @@
 // ========================================================================
 
 use crate::core::constants::*;
-use crate::data::{add, remove};
+use crate::data::add;
 use crate::ecs::components::{FoodStorage, ObjectTag, TotalFood};
 use crate::{data::Slot, EcsAdapter};
 use specs::{Entity, WorldExt};
@@ -129,13 +129,13 @@ pub fn do_interact(
     match mode {
         // Режим просмотра: обычное взаимодействие с объектами
         MODE_INTERACT => {
-            result = try_interact(ecs, gx, gy);
+            result = crate::data::objects::click(ecs, gx, gy).into();
         }
         // Режим расстановки: разместить выбранный предмет
         MODE_BUILD => add(ecs, slots, act_slot, gx, gy),
         // Режим удаления: убрать объект с клетки
         MODE_DELETE => {
-            remove(ecs, gx, gy);
+            crate::data::objects::remove(ecs, gx, gy);
         }
         // В режиме перемещения клики обрабатываются камерой.
         MODE_MOVE => {}

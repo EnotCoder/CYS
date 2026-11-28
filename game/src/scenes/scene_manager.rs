@@ -132,7 +132,7 @@ impl SceneManager {
 
     /// Полностью очищает мир ECS: удаляет все сущности с Transform и Sprite,
     /// сбрасывает кэши, группы, курсор-превью и ID групп
-    fn clear_ecs_world(&mut self) {
+    pub(crate) fn clear_ecs_world(&mut self) {
         use specs::Join;
         // Собираем всех сущностей, у которых есть и Transform, и Sprite
         let delete_entities: Vec<specs::Entity> = {
@@ -158,6 +158,7 @@ impl SceneManager {
 
         self.ecs.sprite_cache.clear();
         self.ecs.cursor_preview.clear();
+        self.ecs.fixed_handles.clear();
         self.ecs.next_group_id = 1;
         self.ecs
             .world

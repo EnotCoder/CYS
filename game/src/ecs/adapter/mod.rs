@@ -25,7 +25,7 @@ use specs::{World, WorldExt};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-pub use cys_engine::ecs::SpriteRenderData;
+pub use cys_engine::ecs::{ObjectHandle, SpriteRenderData};
 
 // ========================================================================
 //  EcsAdapter — прослойка между specs ECS и игровой логикой
@@ -66,6 +66,8 @@ pub struct EcsAdapter {
     pub original_tokens: HashMap<(i32, i32), String>,
     // Один спрайт на всю карту вместо отдельного спрайта на каждую клетку.
     pub map_background: Option<specs::Entity>,
+    // Дескрипторы объектов, которые создаются при загрузке уровня.
+    pub fixed_handles: HashMap<String, ObjectHandle>,
 }
 
 impl EcsAdapter {
@@ -115,6 +117,7 @@ impl EcsAdapter {
             map_entities: HashMap::new(),
             original_tokens: HashMap::new(),
             map_background: None,
+            fixed_handles: HashMap::new(),
         }
     }
 
@@ -469,6 +472,7 @@ impl EcsAdapter {
         self.map_entities.clear();
         self.original_tokens.clear();
         self.map_background = None;
+        self.fixed_handles.clear();
         self.wall_positions.clear();
         self.floor_positions.clear();
         self.outdoor_positions.clear();

@@ -107,12 +107,19 @@ path, even if the feature is enabled.
 
 `EcsAdapter` wraps `specs::World` and registers every component and resource
 once. Gameplay code never touches `specs` directly for rendering: it calls
-`create_sprite`, `add_group_object`, `add_ui`, then reads flat
+`create_sprite`, `add_object`, `add_ui`, then reads flat
 `SpriteRenderData` lists from `get_sprites_by_layer`.
 
 `data::ALL_OBJECTS` is the single catalogue of placeable objects (name, size,
 texture, price). `data::placement` decides whether a cell accepts an object;
 `ecs::placement` (in `data`'s terms) sets and removes components.
+
+`engine::ecs::object` defines the gameplay-neutral `ObjectDef`, `ObjectHandle`,
+`ObjectOrigin` and `ObjectRules`. `data::objects` adds the concrete
+`spawn_player` / `spawn_fixed` / `click` / `remove` facade: player objects are
+placeable and removable, fixed objects exist from level load and reject both.
+The shop door is a fixed `door_shop` object drawn as one 2×2 quad; the `E` map
+token remains only for walkability.
 
 ## Input abstraction
 

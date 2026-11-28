@@ -23,8 +23,12 @@ mod tests;
 
 pub use cys_engine::audio;
 pub use cys_engine::{
-    DepthBuffer, LightData, Size, Sprite, SpriteRenderData, Texture, Transform, UiUniforms, Uniforms, Vertex,
-    WgpuApp,
+    DepthBuffer, LightData, ObjectDef, ObjectHandle, ObjectOrigin, ObjectRules, Size, Sprite,
+    SpriteRenderData, Texture, Transform, UiUniforms, Uniforms, Vertex, WgpuApp,
+};
+pub use data::objects::{
+    click, find_at, find_fixed, remove, spawn_fixed, spawn_level_objects, spawn_player,
+    ClickResult, FIXED_DOOR_SHOP,
 };
 pub use ecs::components::*;
 pub use ecs::{EcsAdapter, GroupComponent, GroupInfoResource};

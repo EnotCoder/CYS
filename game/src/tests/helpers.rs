@@ -17,6 +17,7 @@ use crate::data::{is_carpet_name, is_light_name, make_slot};
 use crate::ecs::components::FoodStorage;
 use crate::input::platform::InputSource;
 use crate::{EcsAdapter, GroupInfoResource, ObjectTag};
+use cys_engine::ecs::ObjectOrigin;
 
 /// Пустой ECS-мир (все ресурсы зарегистрированы, карта не загружена).
 pub fn new_ecs() -> EcsAdapter {
@@ -96,9 +97,14 @@ pub fn set_food(ecs: &mut EcsAdapter, gid: u32, count: i32, max: i32) {
         .ok();
 }
 
-/// Количество групп в мире.
+/// Количество поставленных игроком групп (fixed-объекты не считаются).
 pub fn group_count(ecs: &EcsAdapter) -> usize {
-    ecs.world.read_resource::<GroupInfoResource>().groups.len()
+    ecs.world
+        .read_resource::<GroupInfoResource>()
+        .groups
+        .values()
+        .filter(|group| group.origin == ObjectOrigin::Player)
+        .count()
 }
 
 /// Ищет объект по имени (первая сущность подходящей группы).

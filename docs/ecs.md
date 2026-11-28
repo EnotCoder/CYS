@@ -36,7 +36,8 @@ There are exactly three sanctioned entry points; do not assemble
 | Call | What it creates |
 |---|---|
 | `ecs::factory::create_sprite` | one sprite entity: `Transform`, `SpriteComponent`, `Rotation` |
-| `EcsAdapter::add_group_object` | N entities for a multi-cell object, each with a frame offset |
+| `EcsAdapter::add_object` | one or N entities from a generic `ObjectDef` |
+| `EcsAdapter::add_group_object` | compatibility wrapper: `add_object` with player rules |
 | `EcsAdapter::add_ui` / `add_ui_sized` | UI sprites in UI space (`map_size = 1.0`) |
 
 A sprite is a quad with a texture, an atlas frame (`[col, row]`), an atlas size
@@ -55,7 +56,7 @@ A sprite is a quad with a texture, an atlas frame (`[col, row]`), an atlas size
 | `GroupComponent` | component | group id and cell offset inside a multi-cell object |
 | `FenceComponent` | component | fence orientation |
 | `ShopperTag` | component | marker used by the door to open |
-| `GroupInfoResource` | resource | group id → entities, size, name |
+| `GroupInfoResource` | resource | group id → entities, size, name, origin, rules |
 | `Money`, `TotalFood` | resource | economy counters |
 | `BusyCassas` | resource | registers currently reserved by shoppers |
 | `BasementPlaced` | resource | whether the basement entrance exists |
@@ -81,12 +82,22 @@ sequences per sprite using `anim_fps` and `anim_loop`.
 
 ## Multi-cell objects
 
-`add_group_object` splits a W×H object into W·H entities, one per cell, each
-with `GroupComponent { group, offset }` and a frame shifted by the offset. This
-keeps the renderer dumb: every tile is still a normal sprite. Texture-pack
-overrides are applied here at creation time and again by `apply_texture_pack`;
-`box` and `rack` keep their food-driven vanilla paths and are never animated by
-a pack.
+`add_object` splits a W×H object into W·H entities, one per cell, each with
+`GroupComponent { group, offset }` and a frame shifted by the offset. When the
+atlas is `[1, 1]`, it creates a single stretched `path@WxH` sprite instead —
+that is how the fixed `door_shop` is drawn. This keeps the renderer dumb: every
+sprite is still an ordinary quad. Texture-pack overrides are applied here at
+creation time and again by `apply_texture_pack`; `box` and `rack` keep their
+food-driven vanilla paths and are never animated by a pack.
+
+`ObjectOrigin::Player` objects can be placed and removed through
+`data::objects`. `ObjectOrigin::Level` objects are spawned by
+`spawn_level_objects`, are excluded from saving, and have `placeable` and
+`removable` set to `false`. Every world reset — `EcsAdapter::clear_world` and
+`SceneManager::clear_ecs_world` — must drop the `fixed_handles` registry as
+well, otherwise the next level load sees a stale handle and skips spawning
+the fixed object (the shop door vanishes after entering the game from the
+menu).
 
 `delete_group` removes all entities of a group. `find_group_at_position`
 returns the object under the cursor with a fixed priority: decor beats light,

@@ -92,9 +92,10 @@ Z_MAP=0.0 → Z_CARPET=1.0 → Z_LIGHT=1.2 → Z_DECOR=1.5 (Z_DOOR)
 → Z_UI=3.0 → Z_UI_TEXT=3.005 → tooltips → dialogs
 ```
 
-The door lives at `Z_DECOR` (not `Z_MAP`) because its open frame is
+The door lives at `Z_DECOR` (not `Z_MAP`) because its open texture is
 transparent; putting it into the opaque pass would render a black hole. It must
 stay below `Z_NPC` so the leaf never covers a shopper standing in front of it.
+It is one fixed sprite with a `path@2x2` footprint, not four atlas tiles.
 Placement/removal particles share `Z_WEATHER` with snow and rain: they are the
 same kind of short-lived sprite, so they need no new layer or pipeline.
 

@@ -56,6 +56,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 - `engine/src/ecs/mod.rs` — basic ECS without gameplay systems.
 - `engine/src/ecs/components.rs` — basic ECS components.
 - `engine/src/ecs/factory.rs` — technical entity factory.
+- `engine/src/ecs/object.rs` — generic object definitions, origins, rules and handles.
 
 ## game (`game/src/`)
 
@@ -71,6 +72,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 ### `data` — data and placement
 
 - `game/src/data/mod.rs` — Slot, Object, `ALL_OBJECTS` and the data facade.
+- `game/src/data/objects.rs` — player-placed and fixed object facade.
 - `game/src/data/placement.rs` — object placement rules.
 - `game/src/data/door.rs` — doors.
 - `game/src/data/map/mod.rs` — map loading and pathfinding entry point.

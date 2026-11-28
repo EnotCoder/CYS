@@ -18,8 +18,8 @@ pub mod ui;
 pub mod util;
 
 pub use ecs::components::{SpriteComponent, Transform};
-pub use ecs::{Sprite, SpriteRenderData};
-pub use gfx::{buffers, constants, init, pipeline, render, texture};
+pub use ecs::{ObjectDef, ObjectHandle, ObjectOrigin, ObjectRules, Sprite, SpriteRenderData};
 pub use gfx::buffers::{init_buffers, DepthBuffer, LightData, Uniforms, Vertex};
 pub use gfx::init::{Size, UiUniforms, WgpuApp};
 pub use gfx::texture::Texture;
+pub use gfx::{buffers, constants, init, pipeline, render, texture};

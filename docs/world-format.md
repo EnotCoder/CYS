@@ -49,7 +49,7 @@ of the map.
 All four have the same cell categories; only the grass pixels differ. The
 image is rendered as one virtual-sized sprite (`...png@53x28`) at `Z_MAP`, and
 `Season::map_texture()` / `set_map_season()` swap the texture when the weather
-changes. Only the door has separate tile sprites.
+changes. The shop doorway is a separate fixed object drawn as one quad.
 
 `image_map.rs` derives gameplay categories by comparing each 16×16 tile with
 the frames of `grass.png`, `stone_road.png`, `floor.png`, `wall.png` and
@@ -62,16 +62,16 @@ four tokens so the existing placement and pathfinding logic keeps working:
 | `.` | grass, road | outdoor, walkable, plantable |
 | `0` | floor | walkable, items can be placed |
 | `W` | wall, water wall | solid, wall decor only |
-| `E` | door override | animated shop door, walkable |
+| `E` | door override | walkable shop passage |
 
 The door is not part of the image: `DOOR_X_MIN..=DOOR_X_MAX` ×
-`DOOR_Y_MIN..=DOOR_Y_MAX` (2×2) is forced to `E` after classification. Its
-sprites form a 2×2 atlas with `Z_DOOR = Z_DECOR` and one frame per cell. Their
-width is `DOOR_TILE_X_SCALE` (slightly above 1) while the height stays exactly
-one cell (`DOOR_TILE_Y_SCALE = 1.0`): the separately rendered door quads overlap
-the baked map background on the sides, so no 1-pixel seam appears when the
-camera has a fractional offset. Baked walls are static —
-`recompute_wall_token` only touches the hand-authored wall tokens of
+`DOOR_Y_MIN..=DOOR_Y_MAX` (2×2) is forced to `E` after classification. Those
+tokens are only used for pathfinding and the NPC doorway fade. The visible
+door is the fixed object `door_shop`, drawn as a single `shop_door.png@2x2`
+quad at `Z_DOOR = Z_DECOR` with a small `DOOR_TILE_Y_OFFSET`. Its animation
+swaps the texture path; no atlas frames are involved. Fixed objects are
+recreated on level load and never written to `objects`. Baked walls are static
+— `recompute_wall_token` only touches the hand-authored wall tokens of
 `basement.txt`.
 
 Valid cells for walking are computed by `load_walkable_cells` from the parsed
@@ -144,7 +144,7 @@ and an empty name becomes `World`.
 | `levels` | level id → snapshot (`0` shop, `1` basement) |
 | `map_grid` | current per-cell tokens, so rebuilt walls/floors survive |
 | `original_tokens` | `[x, y, token]` of cells changed from the source map |
-| `objects` | placed objects: name, cell, food count, max food, carpet flag |
+| `objects` | player-placed objects only; fixed objects such as `door_shop` are rebuilt on load |
 | `current_level` | which level to load first |
 | `money`, `total_food` | economy resources |
 | `slots`, `act_slot`, `mode` | hotbar contents, active slot, current mode |

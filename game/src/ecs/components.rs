@@ -7,6 +7,7 @@
 //  GroupInfoResource, TotalFood, Money, BusyCassas, BasementPlaced.
 // ========================================================================
 
+use cys_engine::ecs::{ObjectOrigin, ObjectRules};
 use specs::{Component, VecStorage};
 use std::collections::{HashMap, HashSet};
 
@@ -42,6 +43,8 @@ pub struct GroupInfo {
     pub pos_y: i32,
     pub is_carpet: bool,
     pub is_light: bool,
+    pub origin: ObjectOrigin,
+    pub rules: ObjectRules,
 }
 
 // Углы поворота сущности вокруг осей (опциональный компонент).
@@ -60,7 +63,7 @@ impl Component for Rotation {
 
 /// Маркер с именем объекта (box, table, rack...)
 /// Позволяет отличить тип объекта по компоненту, а не по пути к текстуре.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct ObjectTag {
     pub name: String,
 }

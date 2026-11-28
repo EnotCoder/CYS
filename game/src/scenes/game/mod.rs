@@ -503,9 +503,6 @@ impl GameScene {
                 }
             }
         }
-        // Проход выше прогоняет и клетки двери, возвращая им закрытое
-        // состояние из token_to_texture. Возвращаем двери текущий шаг
-        // анимации, иначе смена сезона закрыла бы её на середине opensвания.
         let step = ecs
             .world
             .read_resource::<crate::ecs::components::DoorProgress>()

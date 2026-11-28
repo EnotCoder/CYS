@@ -8,6 +8,8 @@
 
 pub mod components;
 pub mod factory;
+pub mod object;
 
-pub use components::*;
 pub use crate::gfx::sprite::{Sprite, SpriteRenderData};
+pub use components::*;
+pub use object::*;

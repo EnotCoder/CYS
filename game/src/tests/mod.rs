@@ -173,8 +173,10 @@ fn shopper_can_walk_from_the_street_into_the_shop_through_the_door() {
 fn shopper_walks_in_through_the_door_and_back_out() {
     use crate::core::constants::*;
     use crate::data::map::{door_cells, load_map_to_ecs, load_walkable_cells, shopper_spawn_point};
+    use crate::data::objects;
     use crate::ecs::components::{BusyCassas, FoodStorage, ObjectTag};
     use crate::npc::ShopperNpc;
+    use cys_engine::ecs::ObjectOrigin;
     use specs::WorldExt;
 
     let mut ecs = crate::EcsAdapter::new();
@@ -394,113 +396,132 @@ fn shopper_walks_in_through_the_door_and_back_out() {
         "дверь не закрылась после ухода покупателя"
     );
 
-    // Проверяем, что клетки двери ссылаются на 2x2 атлас и у каждой СВОЙ кадр.
-    // Раньше все четыре получали кадр [0,0] и проём собирался из четырёх
-    // одинаковых углов — этот тест ловит именно такую ошибку.
-    let mut frames: Vec<[i32; 2]> = Vec::new();
+    // Дверь — один fixed-объект с одним спрайтом, а не четыре тайла карты.
+    let handle = objects::find_fixed(&ecs, objects::FIXED_DOOR_SHOP)
+        .expect("дверь не создана как fixed-объект");
+    let group = ecs
+        .world
+        .read_resource::<crate::GroupInfoResource>()
+        .groups
+        .get(&handle.group_id())
+        .cloned()
+        .expect("нет группы fixed-двери");
+    assert_eq!(group.entities.len(), 1, "дверь должна быть одним спрайтом");
+    assert_eq!((group.pos_x, group.pos_y), (DOOR_X_MIN, DOOR_Y_MIN));
+    assert_eq!((group.width, group.height), (2, 2));
+    assert_eq!(group.origin, ObjectOrigin::Level);
+    assert!(!group.rules.placeable, "дверь нельзя поставить");
+    assert!(!group.rules.removable, "дверь нельзя удалить");
     for (x, y) in door_cells() {
-        let entity = ecs.map_entities[&(x, y)];
-        let sprites = ecs
-            .world
-            .read_storage::<crate::ecs::components::SpriteComponent>();
-        let s = sprites.get(entity).expect("нет спрайта двери");
-        assert_eq!(s.texture_count, [2, 2], "дверь должна быть 2x2 атласом");
-        assert_eq!(
-            s.texture_frame,
-            crate::data::map::door_frame_for_cell(x, y),
-            "неверный кадр клетки ({x},{y})"
-        );
-        let (base, _) = crate::ecs::Sprite::split_sized_path(s.texture_path.as_ref());
         assert!(
-            base.ends_with("shop_door.png"),
-            "дверь должна ссылаться на текстуру двери, а не на {}",
-            s.texture_path
+            !ecs.map_entities.contains_key(&(x, y)),
+            "клетка ({x},{y}) должна быть только логическим проёмом"
         );
-        frames.push(s.texture_frame);
     }
-    frames.sort_unstable();
+
+    let entity = group.entities[0];
+    {
+        let transforms = ecs.world.read_storage::<crate::Transform>();
+        let t = transforms.get(entity).expect("нет трансформа двери");
+        assert!((t.position[0] + 0.5).abs() < 0.001, "неверный центр X");
+        assert!(
+            (t.position[1] - (-5.5 + DOOR_TILE_Y_OFFSET)).abs() < 0.001,
+            "неверный центр Y"
+        );
+        assert!(
+            (t.position[2] - Z_DOOR).abs() < 0.001,
+            "дверь не на слое Z_DOOR"
+        );
+    }
+    {
+        let sprites = ecs.world.read_storage::<crate::SpriteComponent>();
+        let sprite = sprites.get(entity).expect("нет спрайта двери");
+        assert_eq!(sprite.texture_count, [1, 1], "дверь — не атлас 2x2");
+        assert_eq!(sprite.texture_frame, [0, 0]);
+        let (base, size) = crate::Sprite::split_sized_path(sprite.texture_path.as_ref());
+        assert_eq!(size, Some((2.0, 2.0)), "дверь должна быть квадратом 2x2");
+        assert!(base.ends_with("shop_door.png"), "неверная текстура двери");
+    }
+
+    objects::set_door_step(&mut ecs, 1);
+    {
+        let sprites = ecs.world.read_storage::<crate::SpriteComponent>();
+        let sprite = sprites.get(entity).expect("нет спрайта двери");
+        let (base, size) = crate::Sprite::split_sized_path(sprite.texture_path.as_ref());
+        assert!(base.ends_with("shop_door_anim_1.png"));
+        assert_eq!(size, Some((2.0, 2.0)));
+    }
+
+    assert!(
+        !objects::remove(&mut ecs, DOOR_X_MIN, DOOR_Y_MIN),
+        "fixed-дверь обязана игнорировать удаление"
+    );
     assert_eq!(
-        frames,
-        vec![[0, 0], [0, 1], [1, 0], [1, 1]],
-        "у четырёх клеток двери должны быть четыре разных кадра атласа"
+        objects::click(&mut ecs, DOOR_X_MIN, DOOR_Y_MIN),
+        objects::ClickResult::Highlight
+    );
+    assert!(
+        objects::spawn_player(&mut ecs, objects::FIXED_DOOR_SHOP, 4, 4).is_none(),
+        "fixed-дверь не должна попадать в размещение игрока"
     );
 
-    // Дверь переживает пересборку мира и не теряет ни кадр, ни слой.
-    // Проверяем оба пути создания тайлов — обычную загрузку карты и
-    // восстановление уровня из кэша (общий spawn_map_tile). Раньше логика
-    // двери жила только в загрузке, и после похода в подвал клетки
-    // пересоздавались как обычные тайлы на Z_MAP — дверь уезжала под NPC.
-    {
-        let mut ecs = crate::EcsAdapter::new();
-        // Путь 1: восстановление уровня, как это делает GameScene::load_level.
-        for (x, y) in door_cells() {
-            crate::data::map::spawn_map_tile(&mut ecs, DOOR_TOKEN, x as f32, y as f32, x, y);
-        }
-        let transforms = ecs
-            .world
-            .read_storage::<crate::ecs::components::Transform>();
-        let sprites = ecs
-            .world
-            .read_storage::<crate::ecs::components::SpriteComponent>();
-        for (x, y) in door_cells() {
-            let entity = ecs.map_entities[&(x, y)];
-            let t = transforms
-                .get(entity)
-                .expect("нет клетки двери после spawn_map_tile");
-            assert!(
-                (t.position[2] - Z_DOOR).abs() < 0.001,
-                "через spawn_map_tile клетка ({x},{y}) уехала на слой {}",
-                t.position[2]
-            );
-            let s = sprites.get(entity).unwrap();
-            assert_eq!(
-                s.texture_frame,
-                crate::data::map::door_frame_for_cell(x, y),
-                "через spawn_map_tile у клетки ({x},{y}) сбился кадр"
-            );
-        }
-        // Путь 2: полная перезагрузка карты в чистом мире.
-        let mut ecs2 = crate::EcsAdapter::new();
-        load_map_to_ecs(&mut ecs2);
-        ecs2.clear_world();
-        load_map_to_ecs(&mut ecs2);
-        let transforms2 = ecs2
-            .world
-            .read_storage::<crate::ecs::components::Transform>();
-        for (x, y) in door_cells() {
-            let entity = ecs2.map_entities[&(x, y)];
-            let t = transforms2
-                .get(entity)
-                .expect("после перезагрузки карты нет двери");
-            assert!(
-                (t.position[2] - Z_DOOR).abs() < 0.001,
-                "после перезагрузки карты клетка ({x},{y}) уехала на слой {}",
-                t.position[2]
-            );
-        }
-    }
+    let mut ecs2 = crate::EcsAdapter::new();
+    load_map_to_ecs(&mut ecs2);
+    ecs2.clear_world();
+    load_map_to_ecs(&mut ecs2);
+    assert!(
+        objects::find_fixed(&ecs2, objects::FIXED_DOOR_SHOP).is_some(),
+        "fixed-дверь должна пересоздаваться при загрузке уровня"
+    );
 
-    // Дверь рисуется ПОД покупателем: створка не должна закрывать человека,
-    // который стоит перед магазином. При этом слой обязан остаться в
-    // ПРОЗРАЧНОМ проходе (Z_DECOR, а не Z_MAP) — иначе альфа проёма
-    // открытой двери проигнорируется и проём выйдет чёрным.
     assert!(Z_DOOR < Z_NPC, "дверь должна быть ниже NPC");
     assert!(Z_DOOR >= Z_MAP, "дверь не должна проваливаться под карту");
     assert_eq!(Z_DOOR, Z_DECOR, "дверь обязана быть в прозрачном проходе");
-    let transforms = ecs
+}
+
+#[test]
+fn fixed_door_survives_scene_switch_clean_up() {
+    use crate::data::map::load_map_to_ecs;
+    use crate::data::objects;
+    use specs::WorldExt;
+
+    let mut manager = crate::scenes::SceneManager::new();
+    load_map_to_ecs(&mut manager.ecs);
+    let first = objects::find_fixed(&manager.ecs, objects::FIXED_DOOR_SHOP)
+        .expect("дверь не создана в меню");
+    let first_entity = manager
+        .ecs
         .world
-        .read_storage::<crate::ecs::components::Transform>();
-    for (x, y) in door_cells() {
-        let entity = ecs.map_entities[&(x, y)];
-        let t = transforms
-            .get(entity)
-            .expect("нет трансформа у клетки двери");
-        assert!(
-            (t.position[2] - Z_DOOR).abs() < 0.001,
-            "клетка двери ({x},{y}) не на слое Z_DOOR, а на {}",
-            t.position[2]
-        );
-    }
+        .read_resource::<crate::GroupInfoResource>()
+        .groups
+        .get(&first.group_id())
+        .and_then(|group| group.entities.first().copied())
+        .expect("у двери в меню нет спрайта");
+
+    // SceneManager очищает мир при переходе из меню в игру. Если старый
+    // handle останется в fixed_handles, spawn_fixed решит, что дверь уже
+    // создана, и в игре не нарисует её заново.
+    manager.clear_ecs_world();
+    assert!(
+        objects::find_fixed(&manager.ecs, objects::FIXED_DOOR_SHOP).is_none(),
+        "при очистке мира должны сбрасываться все fixed-объекты"
+    );
+
+    load_map_to_ecs(&mut manager.ecs);
+    let second = objects::find_fixed(&manager.ecs, objects::FIXED_DOOR_SHOP)
+        .expect("дверь пропала при переходе в игру");
+    let second_entity = manager
+        .ecs
+        .world
+        .read_resource::<crate::GroupInfoResource>()
+        .groups
+        .get(&second.group_id())
+        .and_then(|group| group.entities.first().copied())
+        .expect("у двери в игре нет спрайта");
+    assert_ne!(
+        first_entity, second_entity,
+        "дверь должна быть пересоздана новым спрайтом"
+    );
 }
 
 // ========================================================================

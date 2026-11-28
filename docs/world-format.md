@@ -72,8 +72,11 @@ door is the fixed object `door_shop`, drawn as a single
 with a tiny `DOOR_QUAD_Y_OFFSET = -0.004` downward nudge. The old `-0.015`
 offset left a visible gap above the doorway. The `DOOR_QUAD_X_SCALE = 1.02`
 overlap keeps the sides covered when the camera sits at a fractional offset.
-Its animation swaps the texture path; no atlas frames are involved. Fixed objects are
-recreated on level load and never written to `objects`. Baked walls are static
+Its animation swaps the texture path; no atlas frames are involved. The
+`power_plant` fixed object is a 3×2 `power_plant_on.png` quad at `x=8..10`,
+`y=0..1`, immediately east of the shop's right wall; it is decorative only for
+now. Fixed objects are recreated on level load and never written to `objects`.
+Baked walls are static
 — `recompute_wall_token` only touches the hand-authored wall tokens of
 `basement.txt`.
 
@@ -147,7 +150,7 @@ and an empty name becomes `World`.
 | `levels` | level id → snapshot (`0` shop, `1` basement) |
 | `map_grid` | current per-cell tokens, so rebuilt walls/floors survive |
 | `original_tokens` | `[x, y, token]` of cells changed from the source map |
-| `objects` | player-placed objects only; fixed objects such as `door_shop` are rebuilt on load |
+| `objects` | player-placed objects only; fixed objects such as `door_shop` and `power_plant` are rebuilt on load |
 | `current_level` | which level to load first |
 | `money`, `total_food` | economy resources |
 | `slots`, `act_slot`, `mode` | hotbar contents, active slot, current mode |

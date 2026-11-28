@@ -3,7 +3,8 @@
 
 use crate::core::constants::{
     DOOR_QUAD_X_SCALE, DOOR_QUAD_Y_OFFSET, DOOR_TEX_CLOSED, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX,
-    DOOR_Y_MIN, Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT,
+    DOOR_Y_MIN, POWER_PLANT_SIZE, POWER_PLANT_TEX_ON, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN,
+    Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT,
 };
 use crate::data::map::door_texture_for_step;
 use crate::ecs::components::SpriteComponent;
@@ -12,6 +13,7 @@ use cys_engine::ecs::{ObjectDef, ObjectHandle, ObjectOrigin, ObjectRules};
 use specs::WorldExt;
 
 pub const FIXED_DOOR_SHOP: &str = "door_shop";
+pub const FIXED_POWER_PLANT: &str = "power_plant";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClickResult {
@@ -46,22 +48,40 @@ fn door_render_path(texture: &str) -> String {
 
 fn fixed_defs() -> Vec<ObjectDef> {
     let size = door_size();
-    vec![ObjectDef {
-        name: FIXED_DOOR_SHOP.to_string(),
-        origin: ObjectOrigin::Level,
-        rules: ObjectRules::fixed(),
-        pos: [DOOR_X_MIN, DOOR_Y_MIN],
-        size,
-        texture: door_render_path(DOOR_TEX_CLOSED),
-        frame: [0, 0],
-        atlas: [1, 1],
-        offset: [0.0, DOOR_QUAD_Y_OFFSET],
-        z: Z_DOOR,
-        is_carpet: false,
-        is_light: false,
-        animated: false,
-        frame_paths: Vec::new(),
-    }]
+    vec![
+        ObjectDef {
+            name: FIXED_DOOR_SHOP.to_string(),
+            origin: ObjectOrigin::Level,
+            rules: ObjectRules::fixed(),
+            pos: [DOOR_X_MIN, DOOR_Y_MIN],
+            size,
+            texture: door_render_path(DOOR_TEX_CLOSED),
+            frame: [0, 0],
+            atlas: [1, 1],
+            offset: [0.0, DOOR_QUAD_Y_OFFSET],
+            z: Z_DOOR,
+            is_carpet: false,
+            is_light: false,
+            animated: false,
+            frame_paths: Vec::new(),
+        },
+        ObjectDef {
+            name: FIXED_POWER_PLANT.to_string(),
+            origin: ObjectOrigin::Level,
+            rules: ObjectRules::fixed(),
+            pos: [POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN],
+            size: POWER_PLANT_SIZE,
+            texture: POWER_PLANT_TEX_ON.to_string(),
+            frame: [0, 0],
+            atlas: [1, 1],
+            offset: [0.0, 0.0],
+            z: Z_DECOR,
+            is_carpet: false,
+            is_light: false,
+            animated: false,
+            frame_paths: Vec::new(),
+        },
+    ]
 }
 
 fn fixed_def(name: &str) -> Option<ObjectDef> {

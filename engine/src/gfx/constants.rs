@@ -216,6 +216,14 @@ pub const DOOR_QUAD_X_SCALE: f32 = 1.02;
 /// видимый шов у верхней перемычки, а старый -0.015 уже давал зазор сверху.
 pub const DOOR_QUAD_Y_OFFSET: f32 = -0.004;
 
+// === Электростанция ===
+// Пока только статичный декор справа от правой стены магазина.
+pub const POWER_PLANT_TEX_ON: &str =
+    "assets/tex/decor/regular/power_plant/power_plant_on.png";
+pub const POWER_PLANT_X_MIN: i32 = 8;
+pub const POWER_PLANT_Y_MIN: i32 = 0;
+pub const POWER_PLANT_SIZE: [i32; 2] = [3, 2];
+
 // === Инвентарь ===
 pub const INVENTORY_BASE_Y: f32 = SLOT_BAR_Y + 1.0;
 pub const INVENTORY_ROWS: i32 = 5;

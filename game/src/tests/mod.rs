@@ -425,8 +425,8 @@ fn shopper_walks_in_through_the_door_and_back_out() {
         let t = transforms.get(entity).expect("нет трансформа двери");
         assert!((t.position[0] + 0.5).abs() < 0.001, "неверный центр X");
         assert!(
-            (t.position[1] - (-5.5 + DOOR_TILE_Y_OFFSET)).abs() < 0.001,
-            "неверный центр Y"
+            (t.position[1] - (-5.5 + DOOR_QUAD_Y_OFFSET)).abs() < 0.001,
+            "дверь должна быть почти по центру 2×2 проёма"
         );
         assert!(
             (t.position[2] - Z_DOOR).abs() < 0.001,
@@ -526,6 +526,54 @@ fn fixed_door_survives_scene_switch_clean_up() {
         first_entity, second_entity,
         "дверь должна быть пересоздана новым спрайтом"
     );
+}
+
+#[test]
+fn fixed_door_starts_aligned_and_with_one_sized_path() {
+    use crate::core::constants::{DOOR_QUAD_X_SCALE, DOOR_QUAD_Y_OFFSET, Z_DOOR};
+    use crate::data::objects;
+    use specs::WorldExt;
+
+    let ecs = helpers::ecs_with_map();
+    let handle = objects::find_fixed(&ecs, objects::FIXED_DOOR_SHOP)
+        .expect("дверь не создана как fixed-объект");
+    let entity = ecs
+        .world
+        .read_resource::<crate::GroupInfoResource>()
+        .groups
+        .get(&handle.group_id())
+        .and_then(|group| group.entities.first().copied())
+        .expect("у двери нет спрайта");
+
+    {
+        let transforms = ecs.world.read_storage::<crate::Transform>();
+        let transform = transforms.get(entity).expect("нет трансформа двери");
+        assert!(
+            (transform.position[0] + 0.5).abs() < 0.001,
+            "дверь должна быть по центру X"
+        );
+        assert!(
+            (transform.position[1] - (-5.5 + DOOR_QUAD_Y_OFFSET)).abs() < 0.001,
+            "дверь сдвинута по Y не на заданную величину"
+        );
+        assert_eq!(transform.position[2], Z_DOOR);
+    }
+
+    let path = ecs
+        .world
+        .read_storage::<crate::SpriteComponent>()
+        .get(entity)
+        .expect("нет спрайта двери")
+        .texture_path
+        .to_string();
+    assert_eq!(
+        path.matches('@').count(),
+        1,
+        "путь не должен содержать двойной суффикс размера: {path}"
+    );
+    let (base, size) = crate::Sprite::split_sized_path(&path);
+    assert!(base.ends_with("shop_door.png"), "неверная текстура двери");
+    assert_eq!(size, Some((2.0 * DOOR_QUAD_X_SCALE, 2.0)));
 }
 
 // ========================================================================

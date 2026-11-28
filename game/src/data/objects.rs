@@ -2,7 +2,7 @@
 // Copyright (C) 2026 EnotCoder
 
 use crate::core::constants::{
-    DOOR_QUAD_X_SCALE, DOOR_TEX_CLOSED, DOOR_TILE_Y_OFFSET, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX,
+    DOOR_QUAD_X_SCALE, DOOR_QUAD_Y_OFFSET, DOOR_TEX_CLOSED, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX,
     DOOR_Y_MIN, Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT,
 };
 use crate::data::map::door_texture_for_step;
@@ -55,7 +55,7 @@ fn fixed_defs() -> Vec<ObjectDef> {
         texture: door_render_path(DOOR_TEX_CLOSED),
         frame: [0, 0],
         atlas: [1, 1],
-        offset: [0.0, DOOR_TILE_Y_OFFSET],
+        offset: [0.0, DOOR_QUAD_Y_OFFSET],
         z: Z_DOOR,
         is_carpet: false,
         is_light: false,

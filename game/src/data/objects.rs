@@ -2,8 +2,8 @@
 // Copyright (C) 2026 EnotCoder
 
 use crate::core::constants::{
-    DOOR_TEX_CLOSED, DOOR_TILE_Y_OFFSET, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN, Z_CARPET,
-    Z_DECOR, Z_DOOR, Z_LIGHT,
+    DOOR_QUAD_X_SCALE, DOOR_TEX_CLOSED, DOOR_TILE_Y_OFFSET, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX,
+    DOOR_Y_MIN, Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT,
 };
 use crate::data::map::door_texture_for_step;
 use crate::ecs::components::SpriteComponent;
@@ -34,6 +34,16 @@ fn door_size() -> [i32; 2] {
     [DOOR_X_MAX - DOOR_X_MIN + 1, DOOR_Y_MAX - DOOR_Y_MIN + 1]
 }
 
+fn door_render_path(texture: &str) -> String {
+    let size = door_size();
+    format!(
+        "{}@{}x{}",
+        texture,
+        size[0] as f32 * DOOR_QUAD_X_SCALE,
+        size[1]
+    )
+}
+
 fn fixed_defs() -> Vec<ObjectDef> {
     let size = door_size();
     vec![ObjectDef {
@@ -42,7 +52,7 @@ fn fixed_defs() -> Vec<ObjectDef> {
         rules: ObjectRules::fixed(),
         pos: [DOOR_X_MIN, DOOR_Y_MIN],
         size,
-        texture: DOOR_TEX_CLOSED.to_string(),
+        texture: door_render_path(DOOR_TEX_CLOSED),
         frame: [0, 0],
         atlas: [1, 1],
         offset: [0.0, DOOR_TILE_Y_OFFSET],
@@ -179,13 +189,7 @@ pub fn set_door_step(ecs: &mut EcsAdapter, step: i32) {
     let Some(handle) = find_fixed(ecs, FIXED_DOOR_SHOP) else {
         return;
     };
-    let size = door_size();
-    let path = format!(
-        "{}@{}x{}",
-        door_texture_for_step(step),
-        size[0].max(1),
-        size[1].max(1)
-    );
+    let path = door_render_path(door_texture_for_step(step));
     let entities = ecs
         .world
         .read_resource::<GroupInfoResource>()

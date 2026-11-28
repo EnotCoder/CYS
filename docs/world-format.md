@@ -67,9 +67,12 @@ four tokens so the existing placement and pathfinding logic keeps working:
 The door is not part of the image: `DOOR_X_MIN..=DOOR_X_MAX` ×
 `DOOR_Y_MIN..=DOOR_Y_MAX` (2×2) is forced to `E` after classification. Those
 tokens are only used for pathfinding and the NPC doorway fade. The visible
-door is the fixed object `door_shop`, drawn as a single `shop_door.png@2x2`
-quad at `Z_DOOR = Z_DECOR` with a small `DOOR_TILE_Y_OFFSET`. Its animation
-swaps the texture path; no atlas frames are involved. Fixed objects are
+door is the fixed object `door_shop`, drawn as a single
+`shop_door.png@2.04x2` quad at `Z_DOOR = Z_DECOR` with a small
+`DOOR_TILE_Y_OFFSET`. The `DOOR_QUAD_X_SCALE = 1.02` overlap keeps the sides
+covered when the camera sits at a fractional offset — a quad of exactly 2.0
+cells leaves a one-pixel seam against the baked map. Its animation swaps the
+texture path; no atlas frames are involved. Fixed objects are
 recreated on level load and never written to `objects`. Baked walls are static
 — `recompute_wall_token` only touches the hand-authored wall tokens of
 `basement.txt`.

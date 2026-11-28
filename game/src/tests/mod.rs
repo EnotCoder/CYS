@@ -439,7 +439,11 @@ fn shopper_walks_in_through_the_door_and_back_out() {
         assert_eq!(sprite.texture_count, [1, 1], "дверь — не атлас 2x2");
         assert_eq!(sprite.texture_frame, [0, 0]);
         let (base, size) = crate::Sprite::split_sized_path(sprite.texture_path.as_ref());
-        assert_eq!(size, Some((2.0, 2.0)), "дверь должна быть квадратом 2x2");
+        assert_eq!(
+            size,
+            Some((2.0 * DOOR_QUAD_X_SCALE, 2.0)),
+            "дверь должна перекрывать фон по бокам, чтобы не было шва"
+        );
         assert!(base.ends_with("shop_door.png"), "неверная текстура двери");
     }
 
@@ -449,7 +453,7 @@ fn shopper_walks_in_through_the_door_and_back_out() {
         let sprite = sprites.get(entity).expect("нет спрайта двери");
         let (base, size) = crate::Sprite::split_sized_path(sprite.texture_path.as_ref());
         assert!(base.ends_with("shop_door_anim_1.png"));
-        assert_eq!(size, Some((2.0, 2.0)));
+        assert_eq!(size, Some((2.0 * DOOR_QUAD_X_SCALE, 2.0)));
     }
 
     assert!(

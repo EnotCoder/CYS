@@ -183,8 +183,8 @@ pub const TEX_FALLBACK: &str = "assets/tex/dev_tools/null.png";
 pub const MAP_FILE: &str = "assets/map/map.png";
 pub const BASEMENT_FILE: &str = "assets/map/basement.png";
 /// Позиция выхода из подвала внутри его карты (20×16 клеток).
-pub const BASEMENT_EXIT_X: i32 = -17;
-pub const BASEMENT_EXIT_Y: i32 = 9;
+pub const BASEMENT_EXIT_X: i32 = -22;
+pub const BASEMENT_EXIT_Y: i32 = 8;
 
 // === Дверь магазина ===
 // Токен дверного проёма и клетки, которые он занимает (2x2). Дверь — активный

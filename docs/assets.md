@@ -12,7 +12,7 @@ from `std::env` or an absolute location — always go through `core::asset`.
 
 | Path | Contents |
 |---|---|
-| `assets/tex/map/` | ground atlases: `grass.png` + seasonal variants, `floor.png`, `wall.png`, `water_shop_wall.png` |
+| `assets/tex/map/` | ground atlases: `grass.png` + seasonal variants, `floor.png`, `wall.png`, `water_shop_wall.png`, `dirt.png` |
 | `assets/tex/decor/regular/` | racks, boxes, register, table, arcade machine, fences, shop door |
 | `assets/tex/decor/carpets/` | carpet atlas |
 | `assets/tex/decor/light/` | `lamp.png`, `big_lamp.png` |
@@ -30,8 +30,8 @@ from `std::env` or an absolute location — always go through `core::asset`.
 | `assets/sounds/` | 26 `.ogg` effects and music (menu + four seasonal tracks) |
 | `assets/scripts/` | `config.lua`, `items.lua`, `npc.lua`, `gen_sounds.py` |
 | `assets/font.otf` | the only font; path comes from `config.lua` |
-| `assets/map/*.png` | four 848×448 seasonal map images, 16 px per cell (see [world-format.md](world-format.md)) |
-| `assets/basement.txt` | basement level map (still a text token grid) |
+| `assets/map/*.png` | four 848×448 seasonal shop maps plus the 320×256 basement map, 16 px per cell (see [world-format.md](world-format.md)) |
+| `assets/tile_map/` | Tiled sources (`*.tmx`, `*.tsx`) for the shop and basement maps |
 | `assets/icon.png` | application icon source |
 | `assets/texture_pack/<id>/` | player texture replacements mirroring `assets/tex/` |
 | `assets/shaders/<id>/` | player WGSL with `shader.json` metadata |
@@ -56,6 +56,7 @@ Known atlas sizes:
 | `map/grass.png` and seasonal variants | 4×6 |
 | `map/floor.png` | 3×3 |
 | `map/wall.png` | 5×5 |
+| `map/dirt.png` | 2×2 |
 | `decor/regular/shop_door/shop_door.png` | 2×2 |
 | `decor/regular/rack/rack.png`, `box/box.png` | per-object animation frames |
 

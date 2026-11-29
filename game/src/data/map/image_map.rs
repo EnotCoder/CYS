@@ -11,18 +11,21 @@
 //  в кадре атласа, обязаны совпасть с пикселями картинки. Приоритет более
 //  высокого слоя (стена > пол > дорога > трава) выбирает верхний тайл.
 
-use crate::core::constants::{DOOR_TOKEN, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN};
+use crate::core::constants::{
+    BASEMENT_FILE, DOOR_TOKEN, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN,
+};
 use std::sync::OnceLock;
 
 const TILE: usize = 16;
 
 // Порядок = приоритет при наложении слоёв (последний выигрывает).
-const ATLASES: [(&str, &str, u8); 5] = [
+const ATLASES: [(&str, &str, u8); 6] = [
     ("grass", "assets/tex/map/grass.png", 0),
     ("road", "assets/tex/map/stone_road.png", 1),
     ("floor", "assets/tex/map/floor.png", 2),
     ("wall", "assets/tex/map/wall.png", 3),
     ("water_wall", "assets/tex/map/water_shop_wall.png", 4),
+    ("dirt", "assets/tex/map/dirt.png", 5),
 ];
 
 #[derive(Clone, Debug)]
@@ -55,7 +58,7 @@ fn token_for_atlas(name: &str) -> &'static str {
     match name {
         "grass" | "road" => ".",
         "floor" => "0",
-        "wall" | "water_wall" => "W",
+        "wall" | "water_wall" | "dirt" => "W",
         _ => ".",
     }
 }
@@ -130,9 +133,7 @@ fn classify_tile(tile: &[[u8; 4]], frames: &[Frame]) -> &'static str {
     best.map_or(".", |f| f.token)
 }
 
-/// Разбирает картинку карты в сетку категорий. Вызывается один раз, результат
-/// переиспользуется загрузкой уровня и pathfinding'ом покупателей.
-pub fn parse_map_image(bytes: &[u8]) -> Result<ImageMap, String> {
+fn parse_image(bytes: &[u8], apply_door: bool) -> Result<ImageMap, String> {
     let img = image::load_from_memory(bytes)
         .map_err(|e| format!("decode map: {e}"))?
         .to_rgba8();
@@ -168,24 +169,46 @@ pub fn parse_map_image(bytes: &[u8]) -> Result<ImageMap, String> {
         height,
         cells,
     };
-    for y in DOOR_Y_MIN..=DOOR_Y_MAX {
-        for x in DOOR_X_MIN..=DOOR_X_MAX {
-            let col = x - crate::core::constants::WORLD_OFFSET_X as i32;
-            let row = crate::core::constants::WORLD_OFFSET_Y as i32 - y;
-            if col >= 0 && (col as usize) < map.width && row >= 0 && (row as usize) < map.height {
-                map.cells[row as usize][col as usize].token = DOOR_TOKEN;
+    if apply_door {
+        for y in DOOR_Y_MIN..=DOOR_Y_MAX {
+            for x in DOOR_X_MIN..=DOOR_X_MAX {
+                let col = x - crate::core::constants::WORLD_OFFSET_X as i32;
+                let row = crate::core::constants::WORLD_OFFSET_Y as i32 - y;
+                if col >= 0 && (col as usize) < map.width && row >= 0 && (row as usize) < map.height
+                {
+                    map.cells[row as usize][col as usize].token = DOOR_TOKEN;
+                }
             }
         }
     }
     Ok(map)
 }
 
+/// Разбирает картинку магазина, включая переопределение клеток двери.
+pub fn parse_map_image(bytes: &[u8]) -> Result<ImageMap, String> {
+    parse_image(bytes, true)
+}
+
+/// Разбирает картинку подвала: дверь магазина там не существует.
+pub fn parse_basement_image(bytes: &[u8]) -> Result<ImageMap, String> {
+    parse_image(bytes, false)
+}
+
 static MAP_CACHE: OnceLock<ImageMap> = OnceLock::new();
+static BASEMENT_CACHE: OnceLock<ImageMap> = OnceLock::new();
 
 pub fn cached_map() -> &'static ImageMap {
     MAP_CACHE.get_or_init(|| {
         let src = crate::core::asset::load_bytes(crate::core::constants::MAP_FILE)
             .expect("assets/map/map.png not found");
         parse_map_image(&src).unwrap_or_else(|e| panic!("invalid map image: {e}"))
+    })
+}
+
+pub fn cached_basement_map() -> &'static ImageMap {
+    BASEMENT_CACHE.get_or_init(|| {
+        let src = crate::core::asset::load_bytes(BASEMENT_FILE)
+            .expect("assets/map/basement.png not found");
+        parse_basement_image(&src).unwrap_or_else(|e| panic!("invalid basement image: {e}"))
     })
 }

@@ -34,7 +34,7 @@ selected by name, for example `cargo test door`.
 | `game/src/tests/docs.rs` | source map completeness and live links |
 | `game/src/core/jobs.rs` (unit test) | stale decoded results are ignored and disabled workers stay inert |
 
-The workspace currently has 147 tests (135 gameplay, 12 engine). They are
+The workspace currently has 153 tests (141 gameplay, 12 engine). They are
 ordinary `#[test]` functions, not
 `specs` systems, so a failure points at a function name, not at a schedule.
 
@@ -50,9 +50,9 @@ pressed this frame, the cursor is at NDC (x, y), the wheel moved by 3". That is
 how zoom, sliders, shop scrolling and UI hit tests are covered.
 
 Assets are read through `core::asset`, so tests that check icons or maps use
-the real files from the repository. `image_map::cached_map()` parses the shipped
-PNG map once and is used by both gameplay code and tests; the basement map is
-read from `assets/basement.txt`.
+the real files from the repository. `image_map::cached_map()` and
+`image_map::cached_basement_map()` parse the shipped PNG maps once and are used
+by both gameplay code and tests.
 
 Rules of thumb:
 

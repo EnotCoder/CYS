@@ -1171,6 +1171,66 @@ fn image_map_classifies_all_tiles_and_overrides_door() {
     }
 }
 
+#[test]
+fn basement_image_map_classifies_floor_and_walls_without_door() {
+    use crate::core::constants::{
+        BASEMENT_EXIT_X, BASEMENT_EXIT_Y, WORLD_OFFSET_X, WORLD_OFFSET_Y,
+    };
+    use crate::data::map::image_map::cached_basement_map;
+    use crate::data::map::{is_door_token, is_floor_tile, is_wall_tile};
+
+    let map = cached_basement_map();
+    assert_eq!((map.width, map.height), (20, 16));
+    assert!(map.cells.iter().all(|row| row.len() == map.width));
+
+    let mut counts = std::collections::HashMap::new();
+    for row in &map.cells {
+        for cell in row {
+            *counts.entry(cell.token).or_insert(0usize) += 1;
+        }
+    }
+    assert_eq!(counts.get(&"0"), Some(&126), "пол подвала");
+    assert_eq!(counts.get(&"W"), Some(&194), "грунт вокруг пола");
+    assert!(map
+        .cells
+        .iter()
+        .flatten()
+        .all(|c| !is_door_token(c.token) && (is_floor_tile(c.token) || is_wall_tile(c.token))));
+
+    let col = (BASEMENT_EXIT_X - WORLD_OFFSET_X as i32) as usize;
+    let row = (WORLD_OFFSET_Y as i32 - BASEMENT_EXIT_Y) as usize;
+    assert!(is_floor_tile(
+        map.token_at(col, row).expect("exit must be on the map")
+    ));
+    assert!(is_floor_tile(
+        map.token_at(col, row + 1)
+            .expect("two-tall exit must fit the floor")
+    ));
+}
+
+#[test]
+fn basement_camera_constants_center_the_map_and_fit_its_height() {
+    use crate::core::constants::{
+        BASEMENT_CAM_X, BASEMENT_CAM_Y, BASEMENT_ZOOM, SHADER_SCALE, WORLD_OFFSET_X, WORLD_OFFSET_Y,
+        ZOOM_MAX, ZOOM_MIN,
+    };
+    use crate::data::map::image_map::cached_basement_map;
+
+    let map = cached_basement_map();
+    let center_x = WORLD_OFFSET_X + (map.width as f32 - 1.0) * 0.5;
+    let center_y = WORLD_OFFSET_Y - (map.height as f32 - 1.0) * 0.5;
+    assert_eq!(BASEMENT_CAM_X, center_x);
+    assert_eq!(BASEMENT_CAM_Y, center_y);
+    assert!(BASEMENT_ZOOM >= ZOOM_MIN && BASEMENT_ZOOM < ZOOM_MAX);
+
+    let visible_h = 2.0 / (SHADER_SCALE * BASEMENT_ZOOM);
+    assert!(
+        visible_h >= map.height as f32,
+        "basement height must fit the viewport: {visible_h} < {}",
+        map.height
+    );
+}
+
 // ========================================================================
 //  Токены карты -> текстура и кадр атласа
 // ========================================================================
@@ -1185,10 +1245,11 @@ fn every_map_token_resolves_to_an_in_bounds_atlas_frame() {
     // он упадёт не сразу, а в игре отрисуется чёрным квадратом.
     const TOKENS: &str = ".@*mf~lHK123456PQZX,_AD=-hd^&WS/|(){}][:;o%Eqp";
 
-    // Дополнительно прогоняем токены, реально встречающиеся в карте.
+    // Дополнительно прогоняем токены, реально встречающиеся в картах.
     let mut from_map: Vec<String> = crate::data::map::image_map::cached_map()
         .cells
         .iter()
+        .chain(crate::data::map::image_map::cached_basement_map().cells.iter())
         .flatten()
         .map(|cell| cell.token.to_string())
         .collect();

@@ -7,22 +7,20 @@ pub mod pathfinding;
 // ========================================================================
 //  Загрузка карты из готовой картинки в ECS мир
 // ========================================================================
-//  Основная карта — один PNG 16 px на клетку (assets/map/*.png). Он рисуется
+//  Карты — готовые PNG 16 px на клетку (assets/map/*.png). Каждая рисуется
 //  одним спрайтом, а image_map.rs по совпадению тайлов с атласами восстанавливает
-//  игровые категории клеток. Подвал по-прежнему хранится в basement.txt и
-//  читается построчно старым путём.
+//  игровые категории клеток. У подвала нет двери и сезонных вариантов.
 
 use crate::core::constants::{
-    DOOR_TEX_CLOSED, DOOR_TEX_OPEN, DOOR_TEX_OPEN_1, DOOR_TEX_OPEN_2, DOOR_TEX_OPEN_3, DOOR_TOKEN,
-    DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN, SHOPPER_SPAWN_X, SIDEWALK_Y, WORLD_OFFSET_X,
-    WORLD_OFFSET_Y, Z_MAP,
+    BASEMENT_FILE, DOOR_TEX_CLOSED, DOOR_TEX_OPEN, DOOR_TEX_OPEN_1, DOOR_TEX_OPEN_2,
+    DOOR_TEX_OPEN_3, DOOR_TOKEN, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN, SHOPPER_SPAWN_X,
+    SIDEWALK_Y, WORLD_OFFSET_X, WORLD_OFFSET_Y, Z_MAP,
 };
 use crate::data::map::pathfinding::Node;
 use crate::ecs::components::Season;
 use crate::ecs::EcsAdapter;
 use specs::WorldExt;
 use std::collections::HashSet;
-use std::io::BufRead;
 
 /// Загружает карту-картинку: один фон и fixed-объекты уровня.
 pub fn load_map_to_ecs(ecs: &mut EcsAdapter) {
@@ -56,11 +54,33 @@ pub fn load_map_to_ecs(ecs: &mut EcsAdapter) {
     crate::data::objects::spawn_level_objects(ecs);
 }
 
-/// Загружает карту подвала из отдельного файла
+/// Загружает карту подвала одним спрайтом, как основную карту магазина.
 pub fn load_basement_to_ecs(ecs: &mut EcsAdapter) {
-    let bytes = crate::core::asset::load_bytes(crate::core::constants::BASEMENT_FILE)
-        .expect("basement.txt not found!");
-    load_map_from_reader(ecs, &bytes[..]);
+    let map = image_map::cached_basement_map();
+    let sized = format!("{}@{}x{}", BASEMENT_FILE, map.width, map.height);
+    let cx = WORLD_OFFSET_X + (map.width as f32 - 1.0) * 0.5;
+    let cy = WORLD_OFFSET_Y - (map.height as f32 - 1.0) * 0.5;
+    let background = crate::ecs::factory::create_sprite(
+        &mut ecs.world,
+        cx,
+        cy,
+        Z_MAP,
+        &sized,
+        [0, 0],
+        [1, 1],
+        1.0,
+        1.0,
+    );
+    ecs.map_background = Some(background);
+
+    for (j, row) in map.cells.iter().enumerate() {
+        let mut grid_row = Vec::with_capacity(row.len());
+        for (i, cell) in row.iter().enumerate() {
+            grid_row.push(cell.token.to_string());
+            register_cell(ecs, cell.token, i, j);
+        }
+        ecs.map_grid.push(grid_row);
+    }
 }
 
 /// Регистрирует категории клетки для размещения объектов и pathfinding.
@@ -82,64 +102,19 @@ fn register_cell(ecs: &mut EcsAdapter, token: &str, i: usize, j: usize) {
     }
 }
 
-/// Меняет картинку фона при смене сезона.
+/// Меняет картинку фона при смене сезона. Подвал не имеет сезонных вариантов.
 pub fn set_map_season(ecs: &mut EcsAdapter, season: Season) {
     let Some(background) = ecs.map_background else {
         return;
     };
-    let map = image_map::cached_map();
-    let sized = format!("{}@{}x{}", season.map_texture(), map.width, map.height);
+    let sized = if ecs.current_level == -1 {
+        let map = image_map::cached_basement_map();
+        format!("{}@{}x{}", BASEMENT_FILE, map.width, map.height)
+    } else {
+        let map = image_map::cached_map();
+        format!("{}@{}x{}", season.map_texture(), map.width, map.height)
+    };
     ecs.update_sprite_texture(background, &sized);
-}
-
-/// Создаёт спрайт одного тайла карты и запоминает сущность в map_entities.
-pub fn spawn_map_tile(
-    ecs: &mut EcsAdapter,
-    token: &str,
-    world_x: f32,
-    world_y: f32,
-    grid_x: i32,
-    grid_y: i32,
-) -> specs::Entity {
-    let season = *ecs.world.read_resource::<crate::ecs::components::Season>();
-    let (tex_path, tex_pos, tex_count) = token_to_texture(token, season);
-    let entity = crate::ecs::factory::create_sprite(
-        &mut ecs.world,
-        world_x,
-        world_y,
-        Z_MAP,
-        tex_path,
-        tex_pos,
-        tex_count,
-        1.0,
-        1.0,
-    );
-    ecs.map_entities.insert((grid_x, grid_y), entity);
-    entity
-}
-
-/// Читает текстовую карту подвала построчно и превращает каждый токен в спрайт
-fn load_map_from_reader(ecs: &mut EcsAdapter, reader: impl std::io::Read) {
-    let reader = std::io::BufReader::new(reader);
-
-    for (j, line) in reader.lines().flatten().enumerate() {
-        let parts: Vec<&str> = line.split_whitespace().collect();
-        if parts.is_empty() {
-            continue;
-        }
-
-        let mut grid_row: Vec<String> = Vec::new();
-        for (i, token) in parts.iter().enumerate() {
-            grid_row.push(token.to_string());
-            register_cell(ecs, token, i, j);
-            let x = i as f32 + WORLD_OFFSET_X;
-            let y = -(j as f32) + WORLD_OFFSET_Y;
-            let grid_x = (x + 0.5).floor() as i32;
-            let grid_y = (y + 0.5).floor() as i32;
-            spawn_map_tile(ecs, token, x, y, grid_x, grid_y);
-        }
-        ecs.map_grid.push(grid_row);
-    }
 }
 
 /// Токены пола магазина: "0" (центр) и варианты краёв/углов паркета

@@ -1,15 +1,14 @@
 # World and save format
 
-There are three kinds of user data: map images and the basement map (shipped
-assets), world saves (written by the game) and `data/settings.json` (written by
-the settings panel). Saves and the basement map are plain text; the main map is
-a PNG image.
+There are three kinds of user data: map images (shipped assets), world saves
+(written by the game) and `data/settings.json` (written by the settings panel).
+Both levels use PNG images; only saves and settings are plain text.
 
 ## Where files live
 
 | File | Desktop | Android |
 |---|---|---|
-| `assets/map/*.png`, `assets/basement.txt` | project / next to the binary | packed into the APK |
+| `assets/map/*.png` | project / next to the binary | packed into the APK |
 | `data/worlds/manifest.json` | `./data/worlds/` relative to the working directory | internal app data |
 | `data/worlds/world_{id}.json` | `./data/worlds/` | internal app data |
 | `data/settings.json` | `./data/settings.json` | internal app data |
@@ -52,16 +51,17 @@ image is rendered as one virtual-sized sprite (`...png@53x28`) at `Z_MAP`, and
 changes. The shop doorway is a separate fixed object drawn as one quad.
 
 `image_map.rs` derives gameplay categories by comparing each 16×16 tile with
-the frames of `grass.png`, `stone_road.png`, `floor.png`, `wall.png` and
-`water_shop_wall.png` (all flips included). Overlapping layers are resolved by
-priority `water_wall > wall > floor > road > grass`. The result is reduced to
-four tokens so the existing placement and pathfinding logic keeps working:
+the frames of `grass.png`, `stone_road.png`, `floor.png`, `wall.png`,
+`water_shop_wall.png` and `dirt.png` (all flips included). Overlapping layers
+are resolved by priority `dirt > water_wall > wall > floor > road > grass`.
+The result is reduced to four tokens so the existing placement and pathfinding
+logic keeps working:
 
 | Token | Source categories | Meaning |
 |---|---|---|
 | `.` | grass, road | outdoor, walkable, plantable |
 | `0` | floor | walkable, items can be placed |
-| `W` | wall, water wall | solid, wall decor only |
+| `W` | wall, water wall, dirt | solid, wall decor only |
 | `E` | door override | walkable shop passage |
 
 The door is not part of the image: `DOOR_X_MIN..=DOOR_X_MAX` ×
@@ -76,22 +76,33 @@ Its animation swaps the texture path; no atlas frames are involved. The
 `power_plant` fixed object is a 3×2 `power_plant_on.png` quad at `x=8..10`,
 `y=0..1`, immediately east of the shop's right wall; it is decorative only for
 now. Fixed objects are recreated on level load and never written to `objects`.
-Baked walls are static
-— `recompute_wall_token` only touches the hand-authored wall tokens of
-`basement.txt`.
+Baked walls are static: `recompute_wall_token` only touches generated wall
+tokens, which neither map image contains.
 
 Valid cells for walking are computed by `load_walkable_cells` from the parsed
-image; `W` is not walkable, `.`, `0` and `E` are. The
+shop image; `W` is not walkable, `.`, `0` and `E` are. The
 `image_map_classifies_all_tiles_and_overrides_door` test guards the 53×28 size,
-the category counts and the door override; `every_map_token_resolves_to_an_in_bounds_atlas_frame`
-guards the token-to-texture mapping.
+the category counts and the door override;
+`every_map_token_resolves_to_an_in_bounds_atlas_frame` guards the token-to-texture
+mapping for both maps.
 
 ### Basement map
 
-`assets/basement.txt` is still a whitespace-separated token grid read by
-`load_basement_to_ecs`. It uses the full historical token set
-(`= - h d ^ & W S [ ] : ; o % q p i / | ( { ) }`, grass and floor variants),
-one sprite per cell, with generated walls recomputed after placement changes.
+`assets/map/basement.png` is a second single-sprite map: 320×256 px, i.e.
+20×16 cells at the same 16 px scale and with the same `WORLD_OFFSET_X/Y`
+origin as the shop. `load_basement_to_ecs` draws it as one virtual-sized sprite
+(`basement.png@20x16`) at `Z_MAP`, classifies its cells with the same atlas
+matching, and stores the resulting tokens in `ecs.map_grid` /
+`ecs.original_tokens`. Dirt tiles become `W`, floor tiles become `0`; there is
+no door override and no seasonal texture swap. The stairs entrance is placed
+at `BASEMENT_EXIT_X/Y = (-17, 9)`, inside the floor. Because the level is
+smaller than the shop, `load_level` fixes the camera at `BASEMENT_CAM_X/Y =
+(-16.5, 6.5)` (the map centre), disables drag/arrow panning there and caps zoom
+at `BASEMENT_ZOOM = 0.55` — enough to fit all 16 rows at 16:9. Zooming out to
+`ZOOM_MIN` is still allowed; returning to the shop restores the usual camera.
+The `basement_image_map_classifies_floor_and_walls_without_door` and
+`basement_camera_constants_center_the_map_and_fit_its_height` tests guard the
+map dimensions, categories, exit position and camera setup.
 
 ## World manifest
 
@@ -147,7 +158,7 @@ and an empty name becomes `World`.
 
 | Field | Meaning |
 |---|---|
-| `levels` | level id → snapshot (`0` shop, `1` basement) |
+| `levels` | level id → snapshot (`0` shop, `-1` basement) |
 | `map_grid` | current per-cell tokens, so rebuilt walls/floors survive |
 | `original_tokens` | `[x, y, token]` of cells changed from the source map |
 | `objects` | player-placed objects only; fixed objects such as `door_shop` and `power_plant` are rebuilt on load |

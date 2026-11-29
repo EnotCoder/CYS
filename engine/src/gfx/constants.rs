@@ -77,6 +77,10 @@ pub const UI_MIN_SCALE: f32 = 0.20;
 // === Зум ===
 pub const ZOOM_MIN: f32 = 0.4;
 pub const ZOOM_MAX: f32 = 0.8;
+/// Подвал меньше магазина: камера стоит по центру его карты и не приближается.
+pub const BASEMENT_ZOOM: f32 = 0.55;
+pub const BASEMENT_CAM_X: f32 = -16.5;
+pub const BASEMENT_CAM_Y: f32 = 6.5;
 
 // === Камера ===
 pub const CAMERA_SPEED: f32 = 5.0;
@@ -177,7 +181,10 @@ pub const TEX_UI_ICON_SLOTS_MAP_DIR: &str = "assets/tex/ui/icon_slots/";
 pub const TEX_FALLBACK: &str = "assets/tex/dev_tools/null.png";
 
 pub const MAP_FILE: &str = "assets/map/map.png";
-pub const BASEMENT_FILE: &str = "assets/basement.txt";
+pub const BASEMENT_FILE: &str = "assets/map/basement.png";
+/// Позиция выхода из подвала внутри его карты (20×16 клеток).
+pub const BASEMENT_EXIT_X: i32 = -17;
+pub const BASEMENT_EXIT_Y: i32 = 9;
 
 // === Дверь магазина ===
 // Токен дверного проёма и клетки, которые он занимает (2x2). Дверь — активный

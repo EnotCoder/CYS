@@ -109,22 +109,15 @@ impl GameScene {
 
         // Восстановление сохранённого состояния уровня (возврат с другого)
         if let Some(state) = self.level_states.get(&level) {
+            // Оба уровня — один фон-спрайт; загрузчик наполняет сетки из картинки,
+            // после чего возвращаем сохранённое состояние игровых клеток.
+            if level == -1 {
+                load_basement_to_ecs(ecs);
+            } else {
+                load_map_to_ecs(ecs);
+            }
             ecs.map_grid = state.map_grid.clone();
             ecs.original_tokens = state.original_tokens.clone();
-            if level == -1 {
-                // Подвал по-прежнему состоит из отдельных спрайтов на клетку.
-                for (pos, _) in ecs.original_tokens.clone() {
-                    let token = ecs.original_tokens.get(&pos).cloned().unwrap_or_default();
-                    let (wx, wy) = (pos.0 as f32, pos.1 as f32);
-                    crate::data::map::spawn_map_tile(ecs, &token, wx, wy, pos.0, pos.1);
-                }
-            } else {
-                // Основная карта — один фон; fixed-объекты создаёт load_map_to_ecs.
-                crate::data::map::load_map_to_ecs(ecs);
-                // load_map_to_ecs наполнил сетки из картинки — вернуть сохранённые.
-                ecs.map_grid = state.map_grid.clone();
-                ecs.original_tokens = state.original_tokens.clone();
-            }
             // Восстанавливаем вспомогательные множества (стены, пол, трава и т.д.)
             ecs.wall_positions.clear();
             ecs.floor_positions.clear();
@@ -216,9 +209,15 @@ impl GameScene {
         }
 
         // Сбрасываем камеру и пересоздаём UI для нового уровня
-        self.camera_offset_x = 0.0;
-        self.camera_offset_y = 0.0;
-        self.map_size = 0.8;
+        if level == -1 {
+            self.camera_offset_x = BASEMENT_CAM_X;
+            self.camera_offset_y = BASEMENT_CAM_Y;
+            self.map_size = BASEMENT_ZOOM;
+        } else {
+            self.camera_offset_x = 0.0;
+            self.camera_offset_y = 0.0;
+            self.map_size = 0.8;
+        }
 
         self.hud.reset();
         self.rebuild_ui(ecs, text_renderer, device, queue);
@@ -485,8 +484,8 @@ impl GameScene {
     /// Отмечает, что подвал установлен у игрока, и рисует его выход в подвал
     pub fn place_basement_exit(&mut self, ecs: &mut EcsAdapter) {
         let gid = ecs.add_group_object(
-            -6,
-            3,
+            BASEMENT_EXIT_X,
+            BASEMENT_EXIT_Y,
             1,
             2,
             "basement",

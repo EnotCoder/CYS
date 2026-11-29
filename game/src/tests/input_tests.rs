@@ -8,8 +8,8 @@
 
 use winit::keyboard::KeyCode;
 
-use crate::core::constants::{ZOOM_MAX, ZOOM_MIN};
-use crate::input::camera::handle_zoom;
+use crate::core::constants::{BASEMENT_ZOOM, ZOOM_MAX, ZOOM_MIN};
+use crate::input::camera::{handle_zoom, handle_zoom_with_max};
 use crate::save::{unique_world_name, WorldMeta};
 use crate::tests::helpers::{ecs_with_map, new_ecs, ui_to_pixels, FakeInput};
 use crate::ui::components::{Checkbox, Slider};
@@ -47,6 +47,27 @@ fn handle_zoom_uses_scroll_and_keys_within_bounds() {
     assert!((handle_zoom(&l, mid, step) - (mid - step)).abs() < 1e-6);
     assert_eq!(handle_zoom(&k, ZOOM_MAX, step), ZOOM_MAX);
     assert_eq!(handle_zoom(&l, ZOOM_MIN, step), ZOOM_MIN);
+}
+
+#[test]
+fn basement_zoom_caps_zoom_in_but_allows_zoom_out() {
+    let up = FakeInput::new().with_scroll(1.0);
+    let down = FakeInput::new().with_scroll(-1.0);
+    let k = FakeInput::new().with_key(KeyCode::KeyK);
+    let step = 0.1;
+
+    assert_eq!(
+        handle_zoom_with_max(&up, BASEMENT_ZOOM, step, BASEMENT_ZOOM),
+        BASEMENT_ZOOM
+    );
+    assert_eq!(
+        handle_zoom_with_max(&k, BASEMENT_ZOOM, step, BASEMENT_ZOOM),
+        BASEMENT_ZOOM
+    );
+    assert!(
+        handle_zoom_with_max(&down, BASEMENT_ZOOM, step, BASEMENT_ZOOM) < BASEMENT_ZOOM,
+        "zoom out must stay available"
+    );
 }
 
 // ========================================================================

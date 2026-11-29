@@ -18,6 +18,14 @@ impl GameScene {
     /// Обновляет смещение камеры: drag средней кнопкой мыши + стрелки клавиатуры.
     /// Ограничивает позицию видимой областью карты.
     pub fn update_camera(&mut self, input: &dyn InputSource, window_size: (f32, f32), dt: f64) {
+        // Подвал намеренно меньше магазина: камера жёстко стоит по его центру,
+        // drag и стрелки не двигают карту.
+        if self.current_level == -1 {
+            self.camera_offset_x = BASEMENT_CAM_X;
+            self.camera_offset_y = BASEMENT_CAM_Y;
+            return;
+        }
+
         // Расчёт видимой области карты для ограничения движения камеры
         let aspect = window_size.0 / window_size.1;
         let vis_w = 2.0 * aspect / (SHADER_SCALE * self.map_size);

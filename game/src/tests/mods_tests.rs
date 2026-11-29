@@ -126,10 +126,8 @@ fn bundled_mods_override_balance_and_item_catalog() {
 
     let items = crate::scripts::items::load().expect("items.lua must load");
     assert!(
-        items
-            .iter()
-            .any(|item| item.name == "neon_box" && item.price == 80),
-        "registered mod item must appear in the catalog"
+        !items.iter().any(|item| item.name == "neon_box"),
+        "big_shop must not add the neon_box item to the catalog"
     );
 
     crate::scripts::mods::set_enabled(Vec::new());

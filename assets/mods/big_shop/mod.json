@@ -1,6 +1,6 @@
 {
   "author": "CYS",
-  "description": "Adds a neon box and a bigger starting capital",
+  "description": "Adds a bigger starting capital",
   "entry": "main.lua",
   "game_version": "0.1.3",
   "load_after": [],

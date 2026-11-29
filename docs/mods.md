@@ -15,7 +15,7 @@ take over.
 
 Each immediate subdirectory with a `mod.json` is a mod; its folder name is the
 mod **id**. The two bundled examples ship in `assets/mods/`: `double_money`
-(shoppers pay more) and `big_shop` (extra starting money plus a neon box item).
+(shoppers pay more) and `big_shop` (extra starting money).
 Both bundled manifests have `"use": true`, so they are enabled by default.
 Desktop also scans mods under the user data directory, and the list is
 rescanned when the **Mods** window opens. Android mods require an APK rebuild.
@@ -30,8 +30,6 @@ assets/mods/
   big_shop/
     mod.json
     main.lua
-    textures/
-      decor/neon_box.png
 ```
 
 `mod.json` is required; `main.lua` is the default entry point.
@@ -97,15 +95,15 @@ mod.set_balance("money_at_cassa", 10)
 mod.set_balance("money_at_candy", 2)
 
 mod.register_item({
-  name = "neon_box",
+  name = "example_box",
   tab = "regular",
-  texture = "textures/decor/neon_box.png",
+  texture = "textures/decor/example_box.png",
   price = 80,
 })
 
 mod.on("object_placed", function(data, dt)
-  if data.name == "neon_box" then
-    mod.log("neon box placed")
+  if data.name == "example_box" then
+    mod.log("example box placed")
   end
 end)
 ```

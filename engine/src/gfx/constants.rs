@@ -77,8 +77,8 @@ pub const UI_MIN_SCALE: f32 = 0.20;
 // === Зум ===
 pub const ZOOM_MIN: f32 = 0.4;
 pub const ZOOM_MAX: f32 = 0.8;
-/// Подвал меньше магазина: камера стоит по центру его карты и не приближается.
-pub const BASEMENT_ZOOM: f32 = 0.55;
+/// Подвал меньше магазина: камера стоит по центру его карты, зум отключён.
+pub const BASEMENT_ZOOM: f32 = ZOOM_MIN * 1.5;
 pub const BASEMENT_CAM_X: f32 = -16.5;
 pub const BASEMENT_CAM_Y: f32 = 6.5;
 

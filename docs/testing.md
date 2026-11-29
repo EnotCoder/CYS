@@ -34,7 +34,7 @@ selected by name, for example `cargo test door`.
 | `game/src/tests/docs.rs` | source map completeness and live links |
 | `game/src/core/jobs.rs` (unit test) | stale decoded results are ignored and disabled workers stay inert |
 
-The workspace currently has 153 tests (141 gameplay, 12 engine). They are
+The workspace currently has 152 tests (140 gameplay, 12 engine). They are
 ordinary `#[test]` functions, not
 `specs` systems, so a failure points at a function name, not at a schedule.
 

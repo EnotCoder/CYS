@@ -36,14 +36,13 @@ pub fn do_input(
     cam_y: f32,
     ui_bottom_dy: f32,
 ) -> (i32, i32, f32, bool, i32) {
-    // Зум колесом или клавишами K/L. В подвале приближение ограничено,
-    // чтобы маленькая карта не уезжала за экран.
-    let zoom_max = if ecs.current_level == -1 {
-        BASEMENT_ZOOM
+    // Зум колесом или клавишами K/L отключён в подвале: маленькая карта
+    // всегда остаётся в минимальном масштабе и по центру экрана.
+    let new_size = if ecs.current_level == -1 {
+        map_size
     } else {
-        ZOOM_MAX
+        camera::handle_zoom(input, map_size, zoom_step)
     };
-    let new_size = camera::handle_zoom_with_max(input, map_size, zoom_step, zoom_max);
     let mut new_mode = mode;
     let mut show_ilm = false;
     let mut switch_level = 0;

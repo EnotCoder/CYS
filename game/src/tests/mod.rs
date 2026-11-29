@@ -1212,7 +1212,7 @@ fn basement_image_map_classifies_floor_and_walls_without_door() {
 fn basement_camera_constants_center_the_map_and_fit_its_height() {
     use crate::core::constants::{
         BASEMENT_CAM_X, BASEMENT_CAM_Y, BASEMENT_ZOOM, SHADER_SCALE, WORLD_OFFSET_X, WORLD_OFFSET_Y,
-        ZOOM_MAX, ZOOM_MIN,
+        ZOOM_MIN,
     };
     use crate::data::map::image_map::cached_basement_map;
 
@@ -1221,7 +1221,7 @@ fn basement_camera_constants_center_the_map_and_fit_its_height() {
     let center_y = WORLD_OFFSET_Y - (map.height as f32 - 1.0) * 0.5;
     assert_eq!(BASEMENT_CAM_X, center_x);
     assert_eq!(BASEMENT_CAM_Y, center_y);
-    assert!(BASEMENT_ZOOM >= ZOOM_MIN && BASEMENT_ZOOM < ZOOM_MAX);
+    assert_eq!(BASEMENT_ZOOM, ZOOM_MIN, "basement starts fully zoomed out");
 
     let visible_h = 2.0 / (SHADER_SCALE * BASEMENT_ZOOM);
     assert!(

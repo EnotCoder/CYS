@@ -97,10 +97,11 @@ matching, and stores the resulting tokens in `ecs.map_grid` /
 no door override and no seasonal texture swap. The stairs entrance is placed
 at `BASEMENT_EXIT_X/Y = (-17, 9)`, inside the floor. Because the level is
 smaller than the shop, `load_level` fixes the camera at `BASEMENT_CAM_X/Y =
-(-16.5, 6.5)` (the map centre), disables drag/arrow panning there and caps zoom
-at `BASEMENT_ZOOM = 0.55` — enough to fit all 16 rows at 16:9. Zooming out to
-`ZOOM_MIN` is still allowed; returning to the shop restores the usual camera.
-The `basement_image_map_classifies_floor_and_walls_without_door` and
+(-16.5, 6.5)` (the map centre) and resets the scale to `BASEMENT_ZOOM =
+ZOOM_MIN` (`0.4`). `update_camera` ignores drag and arrow keys there, and
+`do_input` ignores wheel/`K`/`L`, so zoom is completely disabled until the
+player returns to the shop. The
+`basement_image_map_classifies_floor_and_walls_without_door` and
 `basement_camera_constants_center_the_map_and_fit_its_height` tests guard the
 map dimensions, categories, exit position and camera setup.
 

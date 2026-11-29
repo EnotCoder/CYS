@@ -165,10 +165,11 @@ the same scrollable enable/disable panel as **Settings → Mods...** in game;
 The basement is a second level (`current_level = -1`) with its own image map
 (`assets/map/basement.png`, 20×16 cells) and its own object list, cached in
 `LevelState`. Like the shop, the map is drawn as one background sprite, but the
-camera is locked to its centre: panning is disabled and zoom cannot go above
-`BASEMENT_ZOOM`, so the small level stays fully framed. The stairs object
-switches levels in both directions. `BasementPlaced` remembers whether the
-player has built the entrance, so it survives a reload.
+camera is locked to its centre: panning and zooming (wheel and `K`/`L`) are
+disabled, and entry always resets the scale to the minimum `ZOOM_MIN`, so the
+small level stays fully framed. The stairs object switches levels in both
+directions. `BasementPlaced` remembers whether the player has built the
+entrance, so it survives a reload.
 
 ## Input summary
 

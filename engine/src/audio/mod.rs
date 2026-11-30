@@ -298,4 +298,12 @@ mod tests {
             assert!(samples.iter().any(|&sample| sample != 0.0), "{path} is silent");
         }
     }
+
+    #[test]
+    fn slot_sound_yields_samples() {
+        let bytes = crate::core::asset::load_bytes("assets/sounds/slot.ogg").unwrap();
+        let samples: Vec<f32> = Decoder::new(Cursor::new(bytes)).unwrap().collect();
+        assert!(!samples.is_empty());
+        assert!(samples.iter().any(|&sample| sample != 0.0));
+    }
 }

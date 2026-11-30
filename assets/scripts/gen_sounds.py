@@ -144,6 +144,14 @@ def build_candy():
     return b
 
 
+def build_slot():
+    b = synth(0.14)
+    add_noise(b, 0.0, 0.04, 0.12, decay=90.0)
+    add_tone(b, 0.0, 520.0, 0.1, 0.35, decay=35.0, harmonics=((2, 0.25),))
+    add_tone(b, 0.045, 880.0, 0.09, 0.3, decay=40.0)
+    return b
+
+
 def build_stair():
     b = synth(0.45)
     add_sweep(b, 0.0, 380.0, 120.0, 0.4, 0.5, decay=5.0)
@@ -360,6 +368,7 @@ def main():
         "cash": build_cash,
         "pickup": build_pickup,
         "candy": build_candy,
+        "slot": build_slot,
         "stair": build_stair,
         "save": build_save,
         "rain": build_rain,

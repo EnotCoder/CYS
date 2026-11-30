@@ -297,6 +297,7 @@ impl Inventory {
         hotbar_entities: &[Entity],
     ) {
         let Some(name) = self.selected_item_name() else {
+            crate::audio::play("click");
             return;
         };
         let owned = ecs
@@ -318,6 +319,7 @@ impl Inventory {
                 let path = crate::core::util::slot_icon_path(name);
                 ecs.update_sprite_texture(hotbar_entities[act_slot], &path);
             }
+            crate::audio::play("slot");
         }
         // После переноса инвентарь НЕ закрывается (согласно новой логике)
         // self.exit(ecs);

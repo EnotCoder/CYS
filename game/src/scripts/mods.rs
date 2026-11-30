@@ -841,10 +841,36 @@ pub fn apply_balance(config: &mut crate::scripts::config::BalanceConfig) {
             ("money_at_candy", ModValue::Int(v)) => config.money_at_candy = *v as i32,
             ("candy_chance", ModValue::Float(v)) => config.candy_chance = *v,
             ("candy_chance", ModValue::Int(v)) => config.candy_chance = *v as f64,
+            ("arcade_chance", ModValue::Float(v)) => config.arcade_chance = *v,
+            ("arcade_chance", ModValue::Int(v)) => config.arcade_chance = *v as f64,
+            ("arcade_wait_secs", ModValue::Float(v)) => config.arcade_wait_secs = *v,
+            ("arcade_wait_secs", ModValue::Int(v)) => config.arcade_wait_secs = *v as f64,
+            ("money_at_arcade", ModValue::Int(v)) => config.money_at_arcade = *v as i32,
+            ("street_ice_cream_chance", ModValue::Float(v)) => {
+                config.street_ice_cream_chance = *v
+            }
+            ("street_ice_cream_chance", ModValue::Int(v)) => {
+                config.street_ice_cream_chance = *v as f64
+            }
+            ("street_ice_cream_wait_secs", ModValue::Float(v)) => {
+                config.street_ice_cream_wait_secs = *v
+            }
+            ("street_ice_cream_wait_secs", ModValue::Int(v)) => {
+                config.street_ice_cream_wait_secs = *v as f64
+            }
+            ("money_at_street_ice_cream", ModValue::Int(v)) => {
+                config.money_at_street_ice_cream = *v as i32
+            }
             ("max_food_box", ModValue::Int(v)) => config.max_food_box = *v as i32,
             ("max_food_rack", ModValue::Int(v)) => config.max_food_rack = *v as i32,
             ("max_food_candies", ModValue::Int(v)) => config.max_food_candies = *v as i32,
             ("candies_start_food", ModValue::Int(v)) => config.candies_start_food = *v as i32,
+            ("max_food_street_ice_cream", ModValue::Int(v)) => {
+                config.max_food_street_ice_cream = *v as i32
+            }
+            ("street_ice_cream_start_food", ModValue::Int(v)) => {
+                config.street_ice_cream_start_food = *v as i32
+            }
             ("box_tex_threshold_1", ModValue::Int(v)) => config.box_tex_threshold_1 = *v as i32,
             ("box_tex_threshold_2", ModValue::Int(v)) => config.box_tex_threshold_2 = *v as i32,
             ("start_money", ModValue::Int(v)) => config.start_money = *v as i32,

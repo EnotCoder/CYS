@@ -467,6 +467,24 @@ pub fn add(ecs: &mut EcsAdapter, slots: &mut Vec<Slot>, act_slot: i32, gx: i32, 
                     },
                 )
                 .ok();
+        } else if active_slot.name == "street_ice_cream" {
+            let cfg = ecs
+                .world
+                .read_resource::<crate::scripts::config::BalanceConfig>();
+            let (max_food, start) = (
+                cfg.max_food_street_ice_cream,
+                cfg.street_ice_cream_start_food,
+            );
+            ecs.world
+                .write_storage::<crate::FoodStorage>()
+                .insert(
+                    first,
+                    crate::FoodStorage {
+                        food_count: start,
+                        max_food,
+                    },
+                )
+                .ok();
         } else if active_slot.name == "fence" || active_slot.name == "street_fence" {
             ecs.world
                 .write_storage::<crate::FenceComponent>()

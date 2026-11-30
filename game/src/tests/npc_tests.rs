@@ -13,13 +13,24 @@ use crate::core::constants::{
 };
 use crate::data::map::pathfinding::Node;
 use crate::data::map::{load_walkable_cells, shopper_spawn_point};
-use crate::ecs::components::{BusyCassas, FoodStorage, Money, Transform};
+use crate::ecs::components::{BusyCassas, BusySpots, FoodStorage, Money, Transform};
 use crate::npc::ShopperNpc;
 use crate::scripts::config::BalanceConfig;
 use crate::tests::helpers::{add_object, ecs_with_map, first_entity, set_food};
 use crate::EcsAdapter;
 
 fn spawn(ecs: &mut EcsAdapter, rack: Node, cassa: Node, candy: Option<Node>) -> ShopperNpc {
+    spawn_with_extras(ecs, rack, cassa, candy, None, None)
+}
+
+fn spawn_with_extras(
+    ecs: &mut EcsAdapter,
+    rack: Node,
+    cassa: Node,
+    candy: Option<Node>,
+    arcade: Option<Node>,
+    ice_cream: Option<Node>,
+) -> ShopperNpc {
     let walkable = load_walkable_cells();
     ShopperNpc::spawn(
         ecs,
@@ -28,11 +39,19 @@ fn spawn(ecs: &mut EcsAdapter, rack: Node, cassa: Node, candy: Option<Node>) -> 
         rack,
         cassa,
         candy,
+        arcade,
+        ice_cream,
         TEX_BOB_IDLE,
         TEX_BOB_WALK_1,
         TEX_BOB_WALK_2,
     )
     .expect("нет пути от входа до стеллажа")
+}
+
+fn configure(ecs: &mut EcsAdapter, update: impl FnOnce(&mut BalanceConfig)) {
+    let mut cfg = (*ecs.world.read_resource::<BalanceConfig>()).clone();
+    update(&mut cfg);
+    *ecs.world.write_resource::<BalanceConfig>() = cfg;
 }
 
 fn food_of(ecs: &EcsAdapter, entity: specs::Entity) -> Option<(i32, i32)> {
@@ -51,7 +70,7 @@ fn state_int_roundtrips_for_all_states() {
     let mut ecs = ecs_with_map();
     let mut npc = spawn(&mut ecs, Node::new(0, -3), Node::new(2, -3), None);
 
-    for state in 1..=6 {
+    for state in 1..=10 {
         npc.set_state_int(state);
         assert_eq!(npc.state_int(), state);
     }
@@ -72,6 +91,8 @@ fn mark_textures_are_recognized_as_a_separate_shopper() {
         shopper_spawn_point(),
         Node::new(0, -3),
         Node::new(2, -3),
+        None,
+        None,
         None,
         TEX_MARK_IDLE,
         TEX_MARK_WALK_1,
@@ -336,4 +357,199 @@ fn paid_cassa_increases_money_and_releases_busy_marker() {
 
     assert_eq!(ecs.world.read_resource::<Money>().0, money_before + income);
     assert!(!ecs.world.read_resource::<BusyCassas>().0.contains(&(2, -3)));
+}
+
+#[test]
+fn arcade_and_street_ice_cream_targets_have_stock_and_helpers() {
+    let mut ecs = ecs_with_map();
+    let spawn = shopper_spawn_point();
+    add_object(&mut ecs, "arcade_machine", 0, -4);
+    let ice_cream = add_object(
+        &mut ecs,
+        "street_ice_cream",
+        spawn.x - 1,
+        spawn.y - 2,
+    );
+    set_food(&mut ecs, ice_cream, 3, 12);
+    let entity = first_entity(&ecs, ice_cream);
+    let arcade_target = Node::new(0, -3);
+    let ice_target = Node::new(spawn.x, spawn.y);
+    let mut npc = spawn_with_extras(
+        &mut ecs,
+        Node::new(0, -3),
+        Node::new(2, -3),
+        None,
+        Some(arcade_target),
+        Some(ice_target),
+    );
+
+    assert!(npc.arcade_exists(&ecs));
+    assert!(npc.street_ice_cream_exists(&ecs));
+    assert!(npc.take_street_ice_cream(&mut ecs));
+    assert_eq!(food_of(&ecs, entity), Some((2, 12)));
+}
+
+#[test]
+fn paid_cassa_can_send_shopper_to_the_arcade() {
+    let mut ecs = ecs_with_map();
+    add_object(&mut ecs, "arcade_machine", 0, -4);
+    add_object(&mut ecs, "cassa", 2, -3);
+    configure(&mut ecs, |cfg| {
+        cfg.candy_chance = 0.0;
+        cfg.arcade_chance = 1.0;
+        cfg.street_ice_cream_chance = 0.0;
+    });
+    let arcade_target = Node::new(0, -3);
+    let walkable = load_walkable_cells();
+    let mut npc = spawn_with_extras(
+        &mut ecs,
+        Node::new(0, -3),
+        Node::new(2, -3),
+        None,
+        Some(arcade_target),
+        None,
+    );
+    assert!(npc.start_path(&ecs, &walkable, Node::new(2, -3)));
+    for _ in 0..4000 {
+        if npc.path_done() {
+            break;
+        }
+        npc.walk_toward(&mut ecs, 0.05);
+    }
+    npc.set_state_int(3);
+    npc.set_state_timer(0.0);
+    ecs.world.write_resource::<BusyCassas>().0.insert((2, -3));
+    assert!(npc.arcade_exists(&ecs));
+    assert!(npc.is_spot_free(&ecs, arcade_target));
+
+    assert!(!npc.update(&mut ecs, 0.05, &walkable, None));
+    assert_eq!(npc.state_int(), 7, "после кассы покупатель идёт к автомату");
+    assert!(ecs
+        .world
+        .read_resource::<BusySpots>()
+        .0
+        .contains(&(arcade_target.x, arcade_target.y)));
+
+    npc.set_state_int(8);
+    npc.set_state_timer(0.0);
+    let income = ecs
+        .world
+        .read_resource::<BalanceConfig>()
+        .money_at_arcade;
+    let money = ecs.world.read_resource::<Money>().0;
+    assert!(!npc.update(&mut ecs, 0.05, &walkable, None));
+    assert_eq!(ecs.world.read_resource::<Money>().0, money + income);
+    assert!(!ecs
+        .world
+        .read_resource::<BusySpots>()
+        .0
+        .contains(&(arcade_target.x, arcade_target.y)));
+}
+
+#[test]
+fn street_ice_cream_visit_consumes_stock_and_pays() {
+    let mut ecs = ecs_with_map();
+    let spawn = shopper_spawn_point();
+    let stall = add_object(&mut ecs, "street_ice_cream", spawn.x - 1, spawn.y - 2);
+    set_food(&mut ecs, stall, 2, 12);
+    configure(&mut ecs, |cfg| {
+        cfg.candy_chance = 0.0;
+        cfg.arcade_chance = 0.0;
+        cfg.street_ice_cream_chance = 1.0;
+    });
+    let ice_target = Node::new(spawn.x, spawn.y);
+    let walkable = load_walkable_cells();
+    let mut npc = spawn_with_extras(
+        &mut ecs,
+        Node::new(0, -3),
+        Node::new(2, -3),
+        None,
+        None,
+        Some(ice_target),
+    );
+    npc.reserve_spot(&mut ecs, ice_target);
+    assert!(npc.take_street_ice_cream(&mut ecs));
+    assert_eq!(food_of(&ecs, first_entity(&ecs, stall)), Some((1, 12)));
+    npc.set_state_int(10);
+    npc.set_state_timer(
+        ecs.world
+            .read_resource::<BalanceConfig>()
+            .street_ice_cream_wait_secs,
+    );
+
+    let income = ecs
+        .world
+        .read_resource::<BalanceConfig>()
+        .money_at_street_ice_cream;
+    let wait = ecs
+        .world
+        .read_resource::<BalanceConfig>()
+        .street_ice_cream_wait_secs;
+    let money = ecs.world.read_resource::<Money>().0;
+    assert!(!npc.update(&mut ecs, wait * 2.0, &walkable, None));
+    assert_eq!(ecs.world.read_resource::<Money>().0, money + income);
+    assert_eq!(npc.state_int(), 6);
+    assert!(!ecs
+        .world
+        .read_resource::<BusySpots>()
+        .0
+        .contains(&(ice_target.x, ice_target.y)));
+}
+
+#[test]
+fn closing_shop_after_payment_sends_shopper_to_the_exit() {
+    let mut ecs = ecs_with_map();
+    add_object(&mut ecs, "cassa", 2, -3);
+    configure(&mut ecs, |cfg| {
+        cfg.candy_chance = 1.0;
+        cfg.arcade_chance = 1.0;
+        cfg.street_ice_cream_chance = 1.0;
+    });
+    let walkable = load_walkable_cells();
+    let mut npc = spawn(
+        &mut ecs,
+        Node::new(0, -3),
+        Node::new(2, -3),
+        Some(Node::new(0, -3)),
+    );
+
+    npc.set_state_int(3);
+    npc.set_state_timer(0.0);
+    npc.set_exiting(true);
+    ecs.world.write_resource::<BusyCassas>().0.insert((2, -3));
+
+    assert!(!npc.update(&mut ecs, 0.05, &walkable, None));
+    assert_eq!(npc.state_int(), 6);
+    assert!(ecs.world.read_resource::<BusySpots>().0.is_empty());
+}
+
+#[test]
+fn missing_candy_can_lead_to_the_arcade() {
+    let mut ecs = ecs_with_map();
+    add_object(&mut ecs, "arcade_machine", 0, -4);
+    add_object(&mut ecs, "cassa", 2, -3);
+    configure(&mut ecs, |cfg| {
+        cfg.candy_chance = 0.0;
+        cfg.arcade_chance = 1.0;
+        cfg.street_ice_cream_chance = 0.0;
+    });
+    let arcade_target = Node::new(0, -3);
+    let walkable = load_walkable_cells();
+    let mut npc = spawn_with_extras(
+        &mut ecs,
+        Node::new(0, -3),
+        Node::new(2, -3),
+        Some(Node::new(0, -3)),
+        Some(arcade_target),
+        None,
+    );
+
+    npc.set_state_int(4);
+    assert!(!npc.update(&mut ecs, 0.05, &walkable, None));
+    assert_eq!(npc.state_int(), 7);
+    assert!(ecs
+        .world
+        .read_resource::<BusySpots>()
+        .0
+        .contains(&(arcade_target.x, arcade_target.y)));
 }

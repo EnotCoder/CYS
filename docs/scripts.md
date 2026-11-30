@@ -40,7 +40,10 @@ CONFIG = {
 | `spawn_x`, `spawn_y` | sidewalk spawn and exit point |
 | `cassa_wait_secs`, `candy_wait_secs` | time spent paying at the register / candy display |
 | `money_at_cassa`, `money_at_candy`, `candy_chance` | income and candy probability |
+| `arcade_chance`, `arcade_wait_secs`, `money_at_arcade` | optional arcade visit: probability, play time, income |
+| `street_ice_cream_chance`, `street_ice_cream_wait_secs`, `money_at_street_ice_cream` | optional ice cream stall visit: probability, time, income per portion |
 | `max_food_box`, `max_food_rack`, `max_food_candies`, `candies_start_food` | storage capacities |
+| `max_food_street_ice_cream`, `street_ice_cream_start_food` | ice cream stall capacity and starting portions |
 | `box_tex_threshold_1`, `box_tex_threshold_2` | box texture thresholds by remaining food |
 | `start_money`, `rent_amount`, `rent_interval_secs` | starting capital, rent, rent period |
 | `object_prices` (table) | per-object price overrides; others use `Object.price` |
@@ -114,6 +117,10 @@ wait timers and route choice. The state numbers mirror `ShopperState` in
 | `4` | `GoingToCandies` |
 | `5` | `AtCandies` |
 | `6` | `GoingToExit` |
+| `7` | `GoingToArcade` |
+| `8` | `AtArcade` |
+| `9` | `GoingToStreetIceCream` |
+| `10` | `AtStreetIceCream` |
 
 Lifecycle:
 
@@ -121,7 +128,16 @@ Lifecycle:
 2. Take food (`take_food`) and reserve a register (`set_busy`).
 3. Walk to the register, pay (`add_money`), free it (`free_busy`).
 4. With `candy_chance`, walk to the candy display, take and pay.
-5. Walk to `spawn_x/spawn_y` (`walk_to_exit`) and despawn.
+5. With `arcade_chance`, play at the arcade, pay and free its reserved spot.
+6. With `street_ice_cream_chance`, take a portion at the outdoor stall, pay and
+   free its reserved spot.
+7. Walk to `spawn_x/spawn_y` (`walk_to_exit`) and despawn.
+
+Steps 5 and 6 are optional additions to the purchase. After each paid stop at
+most one next destination is chosen: candy first, then the arcade, then the
+stall, then the exit. A shopper cannot go back from the stall to the arcade.
+The original spawn rule is unchanged: a stocked rack and a register are still
+required.
 
 Mark uses the same lifecycle; `mark_chance` only changes the spawned texture
 set, and `ShopperManager` prevents two Marks from being in the shop at once.
@@ -133,7 +149,11 @@ Failure handling is part of the script:
 - shop closed (`npc.exiting`) → a shopper without food goes to the exit;
 - shop reopened → turn back to the rack;
 - register busy → wait in the queue;
-- candy display deleted or empty → skip it and leave.
+- candy display deleted or empty → skip it and consider an extra visit;
+- arcade or stall deleted, or its approach cell already reserved → release the
+  reservation and leave;
+- stall empty → release the reservation and leave;
+- shop closed during an extra visit → release the reservation and leave.
 
 The same logic exists in Rust (`update_fallback`). That is not a second source
 of truth for balance: both read `CONFIG`, and the Rust version is only the
@@ -146,9 +166,10 @@ script; functions are Rust closures.
 
 | Kind | Names |
 |---|---|
-| fields | `state`, `timer`, `food_taken`, `exiting`, `cassa_x/y`, `candy_x/y`, `rack_x/y`, `done`, `pos_x/y`, `despawn` |
+| fields | `state`, `timer`, `food_taken`, `exiting`, `cassa_x/y`, `candy_x/y`, `rack_x/y`, `arcade_x/y`, `street_ice_cream_x/y`, `done`, `pos_x/y`, `despawn` |
 | movement | `walk`, `walk_to_exit`, `start_path`, `set_idle`, `set_walk` |
 | objects | `take_food`, `take_candy`, `cassa_exists`, `rack_exists`, `candy_exists`, `find_any_cassa`, `reroute_to_cassa` |
+| extra visits | `arcade_exists`, `street_ice_cream_exists`, `take_street_ice_cream`, `set_spot_busy`, `free_spot`, `is_spot_busy` |
 | economy | `add_money`, `set_busy`, `free_busy`, `is_busy` |
 | debug | `log` |
 

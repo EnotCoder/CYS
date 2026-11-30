@@ -41,11 +41,19 @@ pub struct BalanceConfig {
     pub money_at_cassa: i32,
     pub money_at_candy: i32,
     pub candy_chance: f64,
+    pub arcade_chance: f64,
+    pub arcade_wait_secs: f64,
+    pub money_at_arcade: i32,
+    pub street_ice_cream_chance: f64,
+    pub street_ice_cream_wait_secs: f64,
+    pub money_at_street_ice_cream: i32,
     // === Вместимости хранилищ ===
     pub max_food_box: i32,
     pub max_food_rack: i32,
     pub max_food_candies: i32,
     pub candies_start_food: i32,
+    pub max_food_street_ice_cream: i32,
+    pub street_ice_cream_start_food: i32,
     // === Пороги смены текстур еды ===
     pub box_tex_threshold_1: i32,
     pub box_tex_threshold_2: i32,
@@ -145,11 +153,30 @@ impl BalanceConfig {
         cfg.money_at_cassa = get_i64(get("money_at_cassa"), cfg.money_at_cassa as i64) as i32;
         cfg.money_at_candy = get_i64(get("money_at_candy"), cfg.money_at_candy as i64) as i32;
         cfg.candy_chance = get_f64(get("candy_chance"), cfg.candy_chance);
+        cfg.arcade_chance = get_f64(get("arcade_chance"), cfg.arcade_chance);
+        cfg.arcade_wait_secs = get_f64(get("arcade_wait_secs"), cfg.arcade_wait_secs);
+        cfg.money_at_arcade = get_i64(get("money_at_arcade"), cfg.money_at_arcade as i64) as i32;
+        cfg.street_ice_cream_chance =
+            get_f64(get("street_ice_cream_chance"), cfg.street_ice_cream_chance);
+        cfg.street_ice_cream_wait_secs =
+            get_f64(get("street_ice_cream_wait_secs"), cfg.street_ice_cream_wait_secs);
+        cfg.money_at_street_ice_cream = get_i64(
+            get("money_at_street_ice_cream"),
+            cfg.money_at_street_ice_cream as i64,
+        ) as i32;
         cfg.max_food_box = get_i64(get("max_food_box"), cfg.max_food_box as i64) as i32;
         cfg.max_food_rack = get_i64(get("max_food_rack"), cfg.max_food_rack as i64) as i32;
         cfg.max_food_candies = get_i64(get("max_food_candies"), cfg.max_food_candies as i64) as i32;
         cfg.candies_start_food =
             get_i64(get("candies_start_food"), cfg.candies_start_food as i64) as i32;
+        cfg.max_food_street_ice_cream = get_i64(
+            get("max_food_street_ice_cream"),
+            cfg.max_food_street_ice_cream as i64,
+        ) as i32;
+        cfg.street_ice_cream_start_food = get_i64(
+            get("street_ice_cream_start_food"),
+            cfg.street_ice_cream_start_food as i64,
+        ) as i32;
         cfg.box_tex_threshold_1 =
             get_i64(get("box_tex_threshold_1"), cfg.box_tex_threshold_1 as i64) as i32;
         cfg.box_tex_threshold_2 =
@@ -185,10 +212,18 @@ impl BalanceConfig {
         t.set("money_at_cassa", self.money_at_cassa)?;
         t.set("money_at_candy", self.money_at_candy)?;
         t.set("candy_chance", self.candy_chance)?;
+        t.set("arcade_chance", self.arcade_chance)?;
+        t.set("arcade_wait_secs", self.arcade_wait_secs)?;
+        t.set("money_at_arcade", self.money_at_arcade)?;
+        t.set("street_ice_cream_chance", self.street_ice_cream_chance)?;
+        t.set("street_ice_cream_wait_secs", self.street_ice_cream_wait_secs)?;
+        t.set("money_at_street_ice_cream", self.money_at_street_ice_cream)?;
         t.set("max_food_box", self.max_food_box)?;
         t.set("max_food_rack", self.max_food_rack)?;
         t.set("max_food_candies", self.max_food_candies)?;
         t.set("candies_start_food", self.candies_start_food)?;
+        t.set("max_food_street_ice_cream", self.max_food_street_ice_cream)?;
+        t.set("street_ice_cream_start_food", self.street_ice_cream_start_food)?;
         t.set("box_tex_threshold_1", self.box_tex_threshold_1)?;
         t.set("box_tex_threshold_2", self.box_tex_threshold_2)?;
         t.set("start_money", self.start_money)?;
@@ -259,10 +294,18 @@ impl Default for BalanceConfig {
             money_at_cassa: 5,
             money_at_candy: 1,
             candy_chance: 0.2,
+            arcade_chance: 0.15,
+            arcade_wait_secs: 2.5,
+            money_at_arcade: 2,
+            street_ice_cream_chance: 0.25,
+            street_ice_cream_wait_secs: 2.0,
+            money_at_street_ice_cream: 3,
             max_food_box: 20,
             max_food_rack: 15,
             max_food_candies: 10,
             candies_start_food: 10,
+            max_food_street_ice_cream: 12,
+            street_ice_cream_start_food: 8,
             box_tex_threshold_1: 8,
             box_tex_threshold_2: 12,
             start_money: 150,

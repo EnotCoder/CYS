@@ -4,7 +4,7 @@
 // ========================================================================
 //  Компоненты и ресурсы ECS: Transform, SpriteComponent, GroupComponent,
 //  Rotation, ObjectTag, FoodStorage, FenceComponent; ресурсы мира
-//  GroupInfoResource, TotalFood, Money, BusyCassas, BasementPlaced.
+//  GroupInfoResource, TotalFood, Money, BusyCassas, BusySpots, BasementPlaced.
 // ========================================================================
 
 use cys_engine::ecs::{ObjectOrigin, ObjectRules};
@@ -108,6 +108,9 @@ pub struct ShopDenied(pub bool);
 /// Ресурс: какие кассы заняты (по позициям)
 /// Множество клеток, на которых уже установлены кассы, — запрет повторной установки.
 pub struct BusyCassas(pub HashSet<(i32, i32)>);
+
+/// Ресурс: какие дополнительные места заняты (аркадные автоматы, лавки мороженого).
+pub struct BusySpots(pub HashSet<(i32, i32)>);
 
 /// Ресурс: установлен ли подвал (максимум 1 на магазин)
 pub struct BasementPlaced(pub bool);

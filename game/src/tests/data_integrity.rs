@@ -322,9 +322,13 @@ fn balance_defaults_are_sane() {
     assert!(cfg.rent_amount > 0);
     assert!(cfg.start_money >= 0);
     assert!((0.0..=1.0).contains(&cfg.candy_chance));
+    assert!((0.0..=1.0).contains(&cfg.arcade_chance));
+    assert!((0.0..=1.0).contains(&cfg.street_ice_cream_chance));
     assert!((0.0..=1.0).contains(&cfg.mark_chance));
     assert!(cfg.max_food_box > 0 && cfg.max_food_rack > 0 && cfg.max_food_candies > 0);
+    assert!(cfg.max_food_street_ice_cream > 0);
     assert!(cfg.candies_start_food <= cfg.max_food_candies);
+    assert!(cfg.street_ice_cream_start_food <= cfg.max_food_street_ice_cream);
     assert!(cfg.npc_speed > 0.0);
     assert!(cfg.npc_fade_speed > 0.0);
 }
@@ -398,6 +402,27 @@ fn balance_config_publishes_every_field_to_lua() {
         cfg.money_at_candy as i64
     );
     assert_eq!(t.get::<f64>("candy_chance").unwrap(), cfg.candy_chance);
+    assert_eq!(t.get::<f64>("arcade_chance").unwrap(), cfg.arcade_chance);
+    assert_eq!(
+        t.get::<f64>("arcade_wait_secs").unwrap(),
+        cfg.arcade_wait_secs
+    );
+    assert_eq!(
+        t.get::<i64>("money_at_arcade").unwrap(),
+        cfg.money_at_arcade as i64
+    );
+    assert_eq!(
+        t.get::<f64>("street_ice_cream_chance").unwrap(),
+        cfg.street_ice_cream_chance
+    );
+    assert_eq!(
+        t.get::<f64>("street_ice_cream_wait_secs").unwrap(),
+        cfg.street_ice_cream_wait_secs
+    );
+    assert_eq!(
+        t.get::<i64>("money_at_street_ice_cream").unwrap(),
+        cfg.money_at_street_ice_cream as i64
+    );
     assert_eq!(
         t.get::<i64>("max_food_box").unwrap(),
         cfg.max_food_box as i64
@@ -413,6 +438,14 @@ fn balance_config_publishes_every_field_to_lua() {
     assert_eq!(
         t.get::<i64>("candies_start_food").unwrap(),
         cfg.candies_start_food as i64
+    );
+    assert_eq!(
+        t.get::<i64>("max_food_street_ice_cream").unwrap(),
+        cfg.max_food_street_ice_cream as i64
+    );
+    assert_eq!(
+        t.get::<i64>("street_ice_cream_start_food").unwrap(),
+        cfg.street_ice_cream_start_food as i64
     );
     assert_eq!(
         t.get::<i64>("box_tex_threshold_1").unwrap(),

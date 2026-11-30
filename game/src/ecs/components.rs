@@ -4,7 +4,7 @@
 // ========================================================================
 //  Компоненты и ресурсы ECS: Transform, SpriteComponent, GroupComponent,
 //  Rotation, ObjectTag, FoodStorage, FenceComponent; ресурсы мира
-//  GroupInfoResource, TotalFood, Money, BusyCassas, BusySpots, BasementPlaced.
+//  GroupInfoResource, TotalFood, Money, BusyCassas, BusySpots, BasementPlaced, PowerOn.
 // ========================================================================
 
 use cys_engine::ecs::{ObjectOrigin, ObjectRules};
@@ -114,6 +114,9 @@ pub struct BusySpots(pub HashSet<(i32, i32)>);
 
 /// Ресурс: установлен ли подвал (максимум 1 на магазин)
 pub struct BasementPlaced(pub bool);
+
+/// Питание здания: при `false` все источники света гаснут, в том числе в подвале.
+pub struct PowerOn(pub bool);
 
 /// Маркер для забора — текстура зависит от соседей
 /// Имя определяет вариант забора; итоговый кадр выбирается по соседним

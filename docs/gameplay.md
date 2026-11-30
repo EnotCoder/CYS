@@ -12,7 +12,7 @@ cursor texture and the icon in the hotbar.
 | Mode | Left click / `F` |
 |---|---|
 | `move` | nothing on the map; drag moves the camera |
-| `interact` | use an object: sell food from a box, refill a rack, enter the basement, refund an arcade machine |
+| `interact` | use an object: sell food from a box, refill a rack, enter the basement, refund an arcade machine, toggle the power plant |
 | `build` | place the active hotbar item into the hovered cell |
 | `delete` | remove the object, refund half its price |
 
@@ -136,6 +136,12 @@ night at `night_start_secs`, night until `night_secs`, then dawn over
 `fade_secs`. `factor()` returns 0..1 dimming for the shader; `time_string()`
 shows the in-game clock. The basement ignores the clock:
 `factor_for_level()` returns `1.0` there, so it is always dark.
+
+The fixed power plant east of the shop toggles the building's power on click.
+While it is off, no point lights are submitted — lamps, arcade machines and
+even the basement lamp stop glowing — but the day/night cycle keeps working as
+before. The on/off state is part of the world save and defaults to on in older
+saves.
 
 `Season` is a resource and defaults to winter, so a new game starts with snow.
 The weather panel changes it, and the whole map image follows

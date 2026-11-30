@@ -120,7 +120,10 @@ texture, price). `data::placement` decides whether a cell accepts an object;
 placeable and removable, fixed objects exist from level load and reject both.
 The shop door is a fixed `door_shop` object drawn as one 2×2 quad; the `E` map
 token remains only for walkability. A second fixed object, `power_plant`, is a
-3×2 quad just east of the shop's right wall. It has no behaviour yet.
+3×2 quad just east of the shop's right wall. A click toggles the `PowerOn`
+world resource and swaps its texture between `power_plant_on.png` and
+`power_plant_off.png`; while power is off, `GameScene::lights` submits no
+point lights. Day/night dimming is unaffected.
 
 ## Input abstraction
 

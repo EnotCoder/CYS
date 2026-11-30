@@ -231,6 +231,9 @@ impl GameScene {
         queue: &wgpu::Queue,
     ) {
         self.setup_ui(ecs, text_renderer, device, queue);
+        ecs.world
+            .write_resource::<crate::ecs::components::PowerOn>()
+            .0 = true;
         if self.current_level == 0 {
             crate::data::map::load_map_to_ecs(ecs);
             self.npc_walkable = crate::data::map::load_walkable_cells();
@@ -1531,6 +1534,13 @@ impl Scene for GameScene {
     }
 
     fn lights(&self, ecs: &crate::EcsAdapter) -> Vec<crate::core::buffers::LightData> {
+        if !ecs
+            .world
+            .read_resource::<crate::ecs::components::PowerOn>()
+            .0
+        {
+            return Vec::new();
+        }
         let transforms = ecs
             .world
             .read_storage::<crate::ecs::components::Transform>();

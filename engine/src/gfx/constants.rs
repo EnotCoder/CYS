@@ -226,9 +226,11 @@ pub const DOOR_QUAD_X_SCALE: f32 = 1.02;
 pub const DOOR_QUAD_Y_OFFSET: f32 = -0.004;
 
 // === Электростанция ===
-// Пока только статичный декор справа от правой стены магазина.
+// Клик переключает питание здания: при выключении гаснут все лампы.
 pub const POWER_PLANT_TEX_ON: &str =
     "assets/tex/decor/regular/power_plant/power_plant_on.png";
+pub const POWER_PLANT_TEX_OFF: &str =
+    "assets/tex/decor/regular/power_plant/power_plant_off.png";
 pub const POWER_PLANT_X_MIN: i32 = 8;
 pub const POWER_PLANT_Y_MIN: i32 = 0;
 pub const POWER_PLANT_SIZE: [i32; 2] = [3, 2];

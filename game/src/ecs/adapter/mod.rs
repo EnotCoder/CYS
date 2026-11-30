@@ -14,8 +14,8 @@ use crate::core::constants::*;
 use crate::core::util;
 use crate::ecs::components::{
     BasementPlaced, BusyCassas, BusySpots, DoorProgress, FenceComponent, FoodStorage, Money,
-    ObjectTag, PlacementError, PointLight, Rotation, Season, ShopDenied, ShopOwned, ShopperTag,
-    SpriteComponent, TotalFood, Transform,
+    ObjectTag, PlacementError, PointLight, PowerOn, Rotation, Season, ShopDenied, ShopOwned,
+    ShopperTag, SpriteComponent, TotalFood, Transform,
 };
 use crate::ecs::particles::PlacementFxEvent;
 use crate::Sprite;
@@ -93,6 +93,7 @@ impl EcsAdapter {
         let cfg = crate::scripts::config::BalanceConfig::load();
         world.insert(Money(cfg.start_money));
         world.insert(BasementPlaced(false));
+        world.insert(PowerOn(true));
         world.insert(PlacementError(None));
         world.insert(ShopOwned(Vec::new()));
         world.insert(ShopDenied(false));

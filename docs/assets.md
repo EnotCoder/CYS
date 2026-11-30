@@ -1,7 +1,7 @@
 # Assets
 
-Everything the game loads at runtime lives in `assets/`. There are 187 PNG
-files and 26 OGG files at the time of writing, all addressed by paths that start
+Everything the game loads at runtime lives in `assets/`. There are 190 PNG
+files and 27 OGG files at the time of writing, all addressed by paths that start
 with `assets/`, for example `assets/tex/decor/regular/rack/rack_0.png`.
 
 On Android these paths are packed into the APK; `core::asset::load_bytes`
@@ -13,7 +13,7 @@ from `std::env` or an absolute location — always go through `core::asset`.
 | Path | Contents |
 |---|---|
 | `assets/tex/map/` | ground atlases: `grass.png` + seasonal variants, `floor.png`, `wall.png`, `water_shop_wall.png`, `dirt.png` |
-| `assets/tex/decor/regular/` | racks, boxes, register, table, arcade machine, fences, shop door |
+| `assets/tex/decor/regular/` | racks, boxes, register, table, arcade machine, fences, shop door, `power_plant/` with `on`/`off` textures |
 | `assets/tex/decor/carpets/` | carpet atlas |
 | `assets/tex/decor/light/` | `lamp.png`, `big_lamp.png` |
 | `assets/tex/decor/walldecor/` | wall posters, clock, welcome sign |
@@ -27,7 +27,7 @@ from `std::env` or an absolute location — always go through `core::asset`.
 | `assets/tex/ui/mini_icons/` | small HUD icons (food, money, clock) and `next_left.png`/`next_right.png` for the settings selectors |
 | `assets/tex/ui/time_of_year/` | season buttons |
 | `assets/tex/dev_tools/` | `null.png` (missing-texture fallback), `black.png` (dim overlays) |
-| `assets/sounds/` | 26 `.ogg` effects and music (menu + four seasonal tracks) |
+| `assets/sounds/` | 27 `.ogg` effects and music (menu + four seasonal tracks) |
 | `assets/scripts/` | `config.lua`, `items.lua`, `npc.lua`, `gen_sounds.py` |
 | `assets/font.otf` | the only font; path comes from `config.lua` |
 | `assets/map/*.png` | four 848×448 seasonal shop maps plus the 320×256 basement map, 16 px per cell (see [world-format.md](world-format.md)) |

@@ -3,8 +3,8 @@
 
 use crate::core::constants::{
     BASEMENT_LAMP_X, BASEMENT_LAMP_Y, DOOR_QUAD_X_SCALE, DOOR_QUAD_Y_OFFSET, DOOR_TEX_CLOSED,
-    DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN, POWER_PLANT_SIZE, POWER_PLANT_TEX_ON,
-    POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN, Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT,
+    DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN, POWER_PLANT_SIZE, POWER_PLANT_TEX_OFF,
+    POWER_PLANT_TEX_ON, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN, Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT,
 };
 use crate::data::map::door_texture_for_step;
 use crate::ecs::components::SpriteComponent;
@@ -44,6 +44,13 @@ fn door_render_path(texture: &str) -> String {
         texture,
         size[0] as f32 * DOOR_QUAD_X_SCALE,
         size[1]
+    )
+}
+
+fn power_plant_render_path(texture: &str) -> String {
+    format!(
+        "{}@{}x{}",
+        texture, POWER_PLANT_SIZE[0], POWER_PLANT_SIZE[1]
     )
 }
 
@@ -180,6 +187,11 @@ pub fn spawn_level_objects(ecs: &mut EcsAdapter) {
     for def in shop_fixed_defs() {
         spawn_fixed(ecs, &def.name, def.pos[0], def.pos[1]);
     }
+    let on = ecs
+        .world
+        .read_resource::<crate::ecs::components::PowerOn>()
+        .0;
+    set_power_plant_on(ecs, on);
 }
 
 pub fn spawn_basement_objects(ecs: &mut EcsAdapter) {
@@ -216,17 +228,17 @@ pub fn click(ecs: &mut EcsAdapter, x: i32, y: i32) -> ClickResult {
             let Some(handle) = find_at(ecs, x, y) else {
                 return ClickResult::None;
             };
-            let is_level = ecs
+            let group = ecs
                 .world
                 .read_resource::<GroupInfoResource>()
                 .groups
                 .get(&handle.group_id())
-                .map(|group| group.origin == ObjectOrigin::Level)
-                .unwrap_or(false);
-            if is_level {
-                ClickResult::Highlight
-            } else {
-                ClickResult::None
+                .cloned();
+            match group {
+                // Переключатель питания не должен включать пасхалку подсветки.
+                Some(group) if group.name == FIXED_POWER_PLANT => ClickResult::None,
+                Some(group) if group.origin == ObjectOrigin::Level => ClickResult::Highlight,
+                _ => ClickResult::None,
             }
         }
     }
@@ -247,6 +259,28 @@ pub fn remove(ecs: &mut EcsAdapter, x: i32, y: i32) -> bool {
         return false;
     }
     crate::data::remove(ecs, x, y)
+}
+
+/// Применяет текущее состояние питания к текстуре электростанции.
+pub fn set_power_plant_on(ecs: &mut EcsAdapter, on: bool) {
+    let Some(handle) = find_fixed(ecs, FIXED_POWER_PLANT) else {
+        return;
+    };
+    let path = power_plant_render_path(if on {
+        POWER_PLANT_TEX_ON
+    } else {
+        POWER_PLANT_TEX_OFF
+    });
+    let entities = ecs
+        .world
+        .read_resource::<GroupInfoResource>()
+        .groups
+        .get(&handle.group_id())
+        .map(|group| group.entities.clone())
+        .unwrap_or_default();
+    for entity in entities {
+        ecs.update_sprite_texture(entity, &path);
+    }
 }
 
 pub fn set_door_step(ecs: &mut EcsAdapter, step: i32) {

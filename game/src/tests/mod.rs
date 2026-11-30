@@ -1191,8 +1191,8 @@ fn basement_image_map_classifies_floor_and_walls_without_door() {
             *counts.entry(cell.token).or_insert(0usize) += 1;
         }
     }
-    assert_eq!(counts.get(&"0"), Some(&126), "пол подвала");
-    assert_eq!(counts.get(&"W"), Some(&194), "грунт вокруг пола");
+    assert_eq!(counts.get(&"0"), Some(&120), "пол подвала");
+    assert_eq!(counts.get(&"W"), Some(&200), "грунт вокруг пола");
     assert!(map
         .cells
         .iter()
@@ -1211,7 +1211,7 @@ fn basement_image_map_classifies_floor_and_walls_without_door() {
 }
 
 #[test]
-fn basement_camera_constants_center_the_map_and_fit_its_height() {
+fn basement_camera_constants_center_the_map_and_use_fixed_zoom() {
     use crate::core::constants::{
         BASEMENT_CAM_X, BASEMENT_CAM_Y, BASEMENT_ZOOM, SHADER_SCALE, WORLD_OFFSET_X, WORLD_OFFSET_Y,
         ZOOM_MIN,
@@ -1223,14 +1223,73 @@ fn basement_camera_constants_center_the_map_and_fit_its_height() {
     let center_y = WORLD_OFFSET_Y - (map.height as f32 - 1.0) * 0.5;
     assert_eq!(BASEMENT_CAM_X, center_x);
     assert_eq!(BASEMENT_CAM_Y, center_y);
-    assert_eq!(BASEMENT_ZOOM, ZOOM_MIN, "basement starts fully zoomed out");
+    assert_eq!(
+        BASEMENT_ZOOM,
+        ZOOM_MIN * 1.5,
+        "basement starts at its fixed zoom"
+    );
 
     let visible_h = 2.0 / (SHADER_SCALE * BASEMENT_ZOOM);
     assert!(
-        visible_h >= map.height as f32,
-        "basement height must fit the viewport: {visible_h} < {}",
+        visible_h < map.height as f32,
+        "fixed basement zoom should crop the outermost rows: {visible_h} >= {}",
         map.height
     );
+}
+
+#[test]
+fn basement_load_creates_central_light() {
+    use crate::core::constants::{BASEMENT_LAMP_X, BASEMENT_LAMP_Y};
+    use crate::data::map::load_basement_to_ecs;
+    use crate::ecs::components::PointLight;
+    use crate::tests::helpers::new_ecs;
+    use cys_engine::ecs::ObjectOrigin;
+    use specs::WorldExt;
+
+    let mut ecs = new_ecs();
+    load_basement_to_ecs(&mut ecs);
+
+    let groups = ecs.world.read_resource::<crate::GroupInfoResource>();
+    let lamp = groups
+        .groups
+        .values()
+        .find(|group| group.name == crate::data::objects::FIXED_BASEMENT_LAMP)
+        .expect("central basement lamp");
+    assert_eq!(lamp.origin, ObjectOrigin::Level);
+    assert_eq!((lamp.pos_x, lamp.pos_y), (BASEMENT_LAMP_X, BASEMENT_LAMP_Y));
+    let lights = ecs.world.read_storage::<PointLight>();
+    assert!(lights.get(lamp.entities[0]).is_some());
+}
+
+#[test]
+fn basement_exit_cannot_be_removed_in_the_basement() {
+    use crate::core::constants::{BASEMENT_EXIT_X, BASEMENT_EXIT_Y};
+    use crate::scenes::game::GameScene;
+    use crate::tests::helpers::new_ecs;
+    use cys_engine::ecs::ObjectRules;
+    use specs::WorldExt;
+
+    let mut ecs = new_ecs();
+    let mut scene = GameScene::new();
+    scene.place_basement_exit(&mut ecs);
+
+    {
+        let groups = ecs.world.read_resource::<crate::GroupInfoResource>();
+        let exit = groups
+            .groups
+            .values()
+            .find(|group| group.name == "basement")
+            .expect("basement exit");
+        assert_eq!(exit.rules, ObjectRules::fixed());
+    }
+    assert!(!crate::data::objects::remove(
+        &mut ecs,
+        BASEMENT_EXIT_X,
+        BASEMENT_EXIT_Y
+    ));
+    assert!(ecs
+        .find_group_at_position(BASEMENT_EXIT_X, BASEMENT_EXIT_Y)
+        .is_some());
 }
 
 // ========================================================================

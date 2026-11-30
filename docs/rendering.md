@@ -174,6 +174,10 @@ World uniforms carry `map_size` (zoom), `aspect`, camera offset,
 `night_factor`, and `light_count`. Lights are `LightData` entries
 (`position`, `color + intensity`, `radius`) in a storage buffer. The shader
 adds a radial term per light and mixes the result with `night_factor`.
+`DayNightCycle::factor_for_level()` forces `night_factor = 1.0` in the
+basement, so its ambient stays at 0.2; `load_basement_to_ecs()` places a
+level-owned `big_lamp` at the map centre on `Z_LIGHT` to provide the warm
+falloff. The UI pass still uses `night_factor = 0`, so the HUD is unaffected.
 
 `LightData` must be exactly 64 bytes to match the WGSL `std430` stride. A smaller
 Rust struct makes `lights[1..]` read garbage — the classic "second lamp does not

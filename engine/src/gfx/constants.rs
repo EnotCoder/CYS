@@ -81,6 +81,8 @@ pub const ZOOM_MAX: f32 = 0.8;
 pub const BASEMENT_ZOOM: f32 = ZOOM_MIN * 1.5;
 pub const BASEMENT_CAM_X: f32 = -16.5;
 pub const BASEMENT_CAM_Y: f32 = 6.5;
+pub const BASEMENT_LAMP_X: i32 = -17;
+pub const BASEMENT_LAMP_Y: i32 = 6;
 
 // === Камера ===
 pub const CAMERA_SPEED: f32 = 5.0;

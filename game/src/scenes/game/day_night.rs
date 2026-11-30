@@ -48,6 +48,15 @@ impl DayNightCycle {
         }
     }
 
+    /// Подвал всегда тёмный, независимо от времени суток на улице.
+    pub(crate) fn factor_for_level(&self, config: &BalanceConfig, level: i32) -> f32 {
+        if level == -1 {
+            1.0
+        } else {
+            self.factor(config)
+        }
+    }
+
     /// true, когда сцена уже затемнена больше чем наполовину.
     pub fn is_night(&self, config: &BalanceConfig) -> bool {
         self.factor(config) > 0.5

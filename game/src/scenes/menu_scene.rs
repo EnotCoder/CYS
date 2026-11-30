@@ -1331,7 +1331,7 @@ impl MenuScene {
             self.settings_ui.sfx_toggled = false;
             crate::audio::set_sfx_enabled(self.settings_ui.sfx.checked);
             if self.settings_ui.sfx.checked {
-                self.weather_fx.restart_ambient();
+                self.weather_fx.restart_ambient(true);
             }
             self.persist_settings();
         }

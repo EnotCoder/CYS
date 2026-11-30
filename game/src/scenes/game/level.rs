@@ -21,7 +21,7 @@ use crate::ecs::components::{
 use crate::ui::text_renderer::TextRenderer;
 use crate::EcsAdapter;
 use crate::GroupInfoResource;
-use cys_engine::ecs::ObjectOrigin;
+use cys_engine::ecs::{ObjectOrigin, ObjectRules};
 use serde::{Deserialize, Serialize};
 use specs::WorldExt;
 use std::collections::HashMap;
@@ -102,6 +102,8 @@ impl GameScene {
         ecs.clear_world();
         self.clear_food_fx();
         self.particles.reset(ecs);
+        self.weather_fx.reset();
+        crate::audio::stop_ambient();
         ecs.world.write_resource::<BusyCassas>().0.clear();
 
         self.current_level = level;
@@ -147,6 +149,9 @@ impl GameScene {
                     crate::data::objects::spawn_player(ecs, &obj.slot_name, obj.x, obj.y)
                         .map(|handle| handle.group_id())
                         .unwrap_or_default();
+                if level == -1 && obj.slot_name == "basement" {
+                    Self::make_basement_exit_fixed(ecs, new_group_id);
+                }
                 let groups = ecs.world.read_resource::<GroupInfoResource>();
                 if let Some(info) = groups.groups.get(&new_group_id) {
                     // Вешаем ObjectTag на все сущности группы, чтобы при сохранении
@@ -482,6 +487,19 @@ impl GameScene {
         true
     }
 
+    /// Выход из подвала создаётся как обычный объект игрока, но в самом подвале
+    /// он является частью уровня: его нельзя удалить в режиме сноса.
+    fn make_basement_exit_fixed(ecs: &EcsAdapter, group_id: u32) {
+        if let Some(info) = ecs
+            .world
+            .write_resource::<GroupInfoResource>()
+            .groups
+            .get_mut(&group_id)
+        {
+            info.rules = ObjectRules::fixed();
+        }
+    }
+
     /// Отмечает, что подвал установлен у игрока, и рисует его выход в подвал
     pub fn place_basement_exit(&mut self, ecs: &mut EcsAdapter) {
         let gid = ecs.add_group_object(
@@ -498,20 +516,23 @@ impl GameScene {
             false,
             &[],
         );
-        let groups = ecs.world.read_resource::<GroupInfoResource>();
-        if let Some(info) = groups.groups.get(&gid) {
-            if let Some(&entity) = info.entities.first() {
-                ecs.world
-                    .write_storage::<ObjectTag>()
-                    .insert(
-                        entity,
-                        ObjectTag {
-                            name: "basement".to_string(),
-                        },
-                    )
-                    .ok();
+        {
+            let groups = ecs.world.read_resource::<GroupInfoResource>();
+            if let Some(info) = groups.groups.get(&gid) {
+                if let Some(&entity) = info.entities.first() {
+                    ecs.world
+                        .write_storage::<ObjectTag>()
+                        .insert(
+                            entity,
+                            ObjectTag {
+                                name: "basement".to_string(),
+                            },
+                        )
+                        .ok();
+                }
             }
         }
+        Self::make_basement_exit_fixed(ecs, gid);
         ecs.world.write_resource::<BasementPlaced>().0 = true;
     }
 }

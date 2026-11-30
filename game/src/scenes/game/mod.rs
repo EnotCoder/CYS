@@ -992,7 +992,8 @@ impl Scene for GameScene {
                 self.settings.sfx_toggled = false;
                 crate::audio::set_sfx_enabled(self.settings.sfx.checked);
                 if self.settings.sfx.checked {
-                    self.weather_fx.restart_ambient();
+                    self.weather_fx
+                        .restart_ambient(self.current_level != -1);
                 }
                 self.persist_settings();
             }
@@ -1525,7 +1526,8 @@ impl Scene for GameScene {
 
     /// Коэффициент затенения для шейдера (ночь затемняет мир)
     fn night_factor(&self) -> f32 {
-        self.day_night.factor(&self.config)
+        self.day_night
+            .factor_for_level(&self.config, self.current_level)
     }
 
     fn lights(&self, ecs: &crate::EcsAdapter) -> Vec<crate::core::buffers::LightData> {

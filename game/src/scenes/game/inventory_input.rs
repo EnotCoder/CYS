@@ -131,7 +131,6 @@ impl GameScene {
                         &mut self.slots,
                         &self.slot_entities,
                     );
-                    crate::audio::play("click");
                 }
                 return;
             }

@@ -83,6 +83,16 @@ pub fn try_interact(ecs: &mut EcsAdapter, gx: i32, gy: i32) -> i32 {
                 // Подвал: переход на следующий уровень (сигнал для сцены)
                 } else if name == "basement" {
                     return 2; // signal: switch level
+                // Электростанция: включить/выключить питание всех ламп
+                } else if name == crate::data::objects::FIXED_POWER_PLANT {
+                    let on = {
+                        let mut power =
+                            ecs.world.write_resource::<crate::ecs::components::PowerOn>();
+                        power.0 = !power.0;
+                        power.0
+                    };
+                    crate::data::objects::set_power_plant_on(ecs, on);
+                    crate::audio::play(if on { "open" } else { "close" });
                 }
             }
 

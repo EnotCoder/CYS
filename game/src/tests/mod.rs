@@ -647,9 +647,74 @@ fn fixed_power_plant_exists_beside_the_right_wall() {
 
     assert_eq!(
         objects::click(&mut ecs, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN),
-        objects::ClickResult::Highlight
+        objects::ClickResult::None
     );
     assert!(!objects::remove(&mut ecs, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN));
+}
+
+#[test]
+fn power_plant_click_switches_power_and_cuts_all_lights() {
+    use crate::core::constants::{
+        POWER_PLANT_TEX_OFF, POWER_PLANT_TEX_ON, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN,
+    };
+    use crate::data::objects;
+    use crate::ecs::components::{PointLight, PowerOn};
+    use crate::scenes::Scene;
+    use specs::WorldExt;
+
+    let mut ecs = helpers::ecs_with_map();
+    let handle = objects::find_fixed(&ecs, objects::FIXED_POWER_PLANT).unwrap();
+    let entity = ecs
+        .world
+        .read_resource::<crate::GroupInfoResource>()
+        .groups
+        .get(&handle.group_id())
+        .unwrap()
+        .entities[0];
+    ecs.world
+        .write_storage::<PointLight>()
+        .insert(
+            entity,
+            PointLight {
+                color: [1.0, 1.0, 1.0],
+                intensity: 1.0,
+                radius: 1.0,
+            },
+        )
+        .ok();
+
+    let scene = crate::scenes::GameScene::new();
+    let night_factor = scene.night_factor();
+    assert!(ecs.world.read_resource::<PowerOn>().0);
+    assert_eq!(scene.lights(&ecs).len(), 1);
+
+    assert_eq!(
+        objects::click(&mut ecs, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN),
+        objects::ClickResult::None
+    );
+    assert!(!ecs.world.read_resource::<PowerOn>().0);
+    assert!(scene.lights(&ecs).is_empty());
+    assert_eq!(scene.night_factor(), night_factor);
+    {
+        let sprites = ecs.world.read_storage::<crate::SpriteComponent>();
+        let (base, _) =
+            crate::Sprite::split_sized_path(sprites.get(entity).unwrap().texture_path.as_ref());
+        assert_eq!(base, POWER_PLANT_TEX_OFF);
+    }
+
+    assert_eq!(
+        objects::click(&mut ecs, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN),
+        objects::ClickResult::None
+    );
+    assert!(ecs.world.read_resource::<PowerOn>().0);
+    assert_eq!(scene.lights(&ecs).len(), 1);
+    assert_eq!(scene.night_factor(), night_factor);
+    {
+        let sprites = ecs.world.read_storage::<crate::SpriteComponent>();
+        let (base, _) =
+            crate::Sprite::split_sized_path(sprites.get(entity).unwrap().texture_path.as_ref());
+        assert_eq!(base, POWER_PLANT_TEX_ON);
+    }
 }
 
 // ========================================================================

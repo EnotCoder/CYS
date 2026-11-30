@@ -73,9 +73,11 @@ with a tiny `DOOR_QUAD_Y_OFFSET = -0.004` downward nudge. The old `-0.015`
 offset left a visible gap above the doorway. The `DOOR_QUAD_X_SCALE = 1.02`
 overlap keeps the sides covered when the camera sits at a fractional offset.
 Its animation swaps the texture path; no atlas frames are involved. The
-`power_plant` fixed object is a 3×2 `power_plant_on.png` quad at `x=8..10`,
-`y=0..1`, immediately east of the shop's right wall; it is decorative only for
-now. Fixed objects are recreated on level load and never written to `objects`.
+`power_plant` fixed object is a 3×2 quad at `x=8..10`, `y=0..1`, immediately
+east of the shop's right wall. Clicking it toggles the world-wide `power_on`
+flag and swaps its texture between `power_plant_on.png` and
+`power_plant_off.png`; the flag is saved globally, while the sprite is
+recreated from it on level load. Fixed objects are never written to `objects`.
 Baked walls are static: `recompute_wall_token` only touches generated wall
 tokens, which neither map image contains.
 
@@ -158,6 +160,7 @@ and an empty name becomes `World`.
   "map_size": 0.6,
   "active": true,
   "basement_placed": false,
+  "power_on": true,
   "busy_cassas": [],
   "shop_owned": []
 }
@@ -175,6 +178,7 @@ and an empty name becomes `World`.
 | `camera_offset_x/y`, `map_size` | camera position and zoom |
 | `active` | shop open/closed state |
 | `basement_placed` | whether the basement entrance was built |
+| `power_on` | whether the power plant supplies the lamps; defaults to `true` when missing, so older saves keep their lights |
 | `busy_cassas` | registers reserved by shoppers (restored as free) |
 | `shop_owned` | purchased shop items (`#[serde(default)]`, older saves load fine) |
 

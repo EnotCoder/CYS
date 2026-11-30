@@ -87,9 +87,11 @@ sequences per sprite using `anim_fps` and `anim_loop`.
 `GroupComponent { group, offset }` and a frame shifted by the offset. When the
 atlas is `[1, 1]`, it creates a single stretched `path@WxH` sprite instead —
 that is how the fixed `door_shop` and the 3×2 `power_plant` are drawn. This keeps the renderer dumb: every
-sprite is still an ordinary quad. Texture-pack overrides are applied here at
-creation time and again by `apply_texture_pack`; `box` and `rack` keep their
-food-driven vanilla paths and are never animated by a pack.
+sprite is still an ordinary quad. The plant swaps its `power_plant_on.png@3x2`
+and `power_plant_off.png@3x2` paths through `set_power_plant_on`, which also
+restores the right texture when the level is rebuilt. Texture-pack overrides
+are applied here at creation time and again by `apply_texture_pack`; `box` and
+`rack` keep their food-driven vanilla paths and are never animated by a pack.
 
 `ObjectOrigin::Player` objects can be placed and removed through
 `data::objects`. `ObjectOrigin::Level` objects are spawned by

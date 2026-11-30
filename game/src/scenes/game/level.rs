@@ -16,7 +16,8 @@ use crate::data::map::{
 };
 use crate::data::{attach_point_light, make_slot};
 use crate::ecs::components::{
-    BasementPlaced, BusyCassas, FenceComponent, FoodStorage, Money, ObjectTag, ShopOwned, TotalFood,
+    BasementPlaced, BusyCassas, FenceComponent, FoodStorage, Money, ObjectTag, PowerOn, ShopOwned,
+    TotalFood,
 };
 use crate::ui::text_renderer::TextRenderer;
 use crate::EcsAdapter;
@@ -43,6 +44,10 @@ pub struct LevelState {
     pub map_grid: Vec<Vec<String>>,
     pub original_tokens: HashMap<(i32, i32), String>,
     pub objects: Vec<SavedObject>,
+}
+
+fn power_on_default() -> bool {
+    true
 }
 
 impl GameScene {
@@ -304,6 +309,7 @@ impl GameScene {
             map_size: f32,
             active: bool,
             basement_placed: bool,
+            power_on: bool,
             busy_cassas: Vec<(i32, i32)>,
             shop_owned: Vec<String>,
         }
@@ -338,6 +344,7 @@ impl GameScene {
         }
         // Собираем глобальное состояние мира и UI
         let basement_placed = ecs.world.read_resource::<BasementPlaced>().0;
+        let power_on = ecs.world.read_resource::<PowerOn>().0;
         let busy_cassas: Vec<(i32, i32)> = ecs
             .world
             .read_resource::<BusyCassas>()
@@ -361,6 +368,7 @@ impl GameScene {
             map_size: self.map_size,
             active: self.active,
             basement_placed,
+            power_on,
             busy_cassas,
             shop_owned: ecs
                 .world
@@ -425,6 +433,8 @@ impl GameScene {
             map_size: f32,
             active: bool,
             basement_placed: bool,
+            #[serde(default = "power_on_default")]
+            power_on: bool,
             busy_cassas: Vec<(i32, i32)>,
             #[serde(default)]
             shop_owned: Vec<String>,
@@ -442,6 +452,7 @@ impl GameScene {
         ecs.world.write_resource::<Money>().0 = data.money;
         ecs.world.write_resource::<TotalFood>().0 = data.total_food;
         ecs.world.write_resource::<BasementPlaced>().0 = data.basement_placed;
+        ecs.world.write_resource::<PowerOn>().0 = data.power_on;
 
         self.slots = data.slots.iter().map(|n| make_slot(n)).collect();
         self.act_slot = data.act_slot;

@@ -2,9 +2,9 @@
 // Copyright (C) 2026 EnotCoder
 
 use crate::core::constants::{
-    DOOR_QUAD_X_SCALE, DOOR_QUAD_Y_OFFSET, DOOR_TEX_CLOSED, DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX,
-    DOOR_Y_MIN, POWER_PLANT_SIZE, POWER_PLANT_TEX_ON, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN,
-    Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT,
+    BASEMENT_LAMP_X, BASEMENT_LAMP_Y, DOOR_QUAD_X_SCALE, DOOR_QUAD_Y_OFFSET, DOOR_TEX_CLOSED,
+    DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN, POWER_PLANT_SIZE, POWER_PLANT_TEX_ON,
+    POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN, Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT,
 };
 use crate::data::map::door_texture_for_step;
 use crate::ecs::components::SpriteComponent;
@@ -12,6 +12,7 @@ use crate::{EcsAdapter, GroupInfoResource};
 use cys_engine::ecs::{ObjectDef, ObjectHandle, ObjectOrigin, ObjectRules};
 use specs::WorldExt;
 
+pub const FIXED_BASEMENT_LAMP: &str = "basement_lamp";
 pub const FIXED_DOOR_SHOP: &str = "door_shop";
 pub const FIXED_POWER_PLANT: &str = "power_plant";
 
@@ -46,7 +47,7 @@ fn door_render_path(texture: &str) -> String {
     )
 }
 
-fn fixed_defs() -> Vec<ObjectDef> {
+fn shop_fixed_defs() -> Vec<ObjectDef> {
     let size = door_size();
     vec![
         ObjectDef {
@@ -82,6 +83,31 @@ fn fixed_defs() -> Vec<ObjectDef> {
             frame_paths: Vec::new(),
         },
     ]
+}
+
+fn basement_fixed_defs() -> Vec<ObjectDef> {
+    vec![ObjectDef {
+        name: FIXED_BASEMENT_LAMP.to_string(),
+        origin: ObjectOrigin::Level,
+        rules: ObjectRules::fixed(),
+        pos: [BASEMENT_LAMP_X, BASEMENT_LAMP_Y],
+        size: [1, 2],
+        texture: "assets/tex/decor/light/big_lamp.png".to_string(),
+        frame: [0, 0],
+        atlas: [1, 1],
+        offset: [0.0, 0.0],
+        z: Z_LIGHT,
+        is_carpet: false,
+        is_light: true,
+        animated: false,
+        frame_paths: Vec::new(),
+    }]
+}
+
+fn fixed_defs() -> Vec<ObjectDef> {
+    let mut defs = shop_fixed_defs();
+    defs.extend(basement_fixed_defs());
+    defs
 }
 
 fn fixed_def(name: &str) -> Option<ObjectDef> {
@@ -151,8 +177,26 @@ pub fn spawn_fixed(ecs: &mut EcsAdapter, name: &str, x: i32, y: i32) -> Option<O
 }
 
 pub fn spawn_level_objects(ecs: &mut EcsAdapter) {
-    for def in fixed_defs() {
+    for def in shop_fixed_defs() {
         spawn_fixed(ecs, &def.name, def.pos[0], def.pos[1]);
+    }
+}
+
+pub fn spawn_basement_objects(ecs: &mut EcsAdapter) {
+    for def in basement_fixed_defs() {
+        let Some(handle) = spawn_fixed(ecs, &def.name, def.pos[0], def.pos[1]) else {
+            continue;
+        };
+        let entity = {
+            let groups = ecs.world.read_resource::<GroupInfoResource>();
+            groups
+                .groups
+                .get(&handle.group_id())
+                .and_then(|info| info.entities.first().copied())
+        };
+        if let Some(entity) = entity {
+            crate::data::attach_point_light(ecs, entity, "big_lamp");
+        }
     }
 }
 

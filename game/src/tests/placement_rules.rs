@@ -301,6 +301,19 @@ fn remove_basement_frees_the_slot() {
     assert_eq!(ecs.world.read_resource::<Money>().0, before + price / 2);
 }
 
+#[test]
+fn shop_basement_entrance_stays_removable_in_delete_mode() {
+    let mut ecs = ecs_with_map();
+    ecs.world
+        .write_resource::<ShopOwned>()
+        .0
+        .push("basement".to_string());
+    place(&mut ecs, "basement", 0, 0);
+
+    assert!(crate::data::objects::remove(&mut ecs, 0, 0));
+    assert!(!ecs.world.read_resource::<BasementPlaced>().0);
+}
+
 // ========================================================================
 //  remove — пересчёт стен (синтетическая карта)
 // ========================================================================

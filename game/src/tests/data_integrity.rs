@@ -285,6 +285,21 @@ fn day_night_factor_is_bounded_and_continuous() {
 }
 
 #[test]
+fn basement_is_always_dark() {
+    use crate::scenes::game::day_night::DayNightCycle;
+
+    let cfg = BalanceConfig::default();
+    let mut cycle = DayNightCycle::new();
+    assert_eq!(cycle.factor(&cfg), 0.0);
+    assert_eq!(cycle.factor_for_level(&cfg, 0), 0.0);
+    assert_eq!(cycle.factor_for_level(&cfg, -1), 1.0);
+
+    cycle.tick(cfg.day_secs * 0.5);
+    assert_eq!(cycle.factor_for_level(&cfg, 0), 0.0);
+    assert_eq!(cycle.factor_for_level(&cfg, -1), 1.0);
+}
+
+#[test]
 fn day_night_time_string_wraps_every_cycle() {
     use crate::scenes::game::day_night::DayNightCycle;
 

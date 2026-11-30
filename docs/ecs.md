@@ -93,8 +93,12 @@ food-driven vanilla paths and are never animated by a pack.
 
 `ObjectOrigin::Player` objects can be placed and removed through
 `data::objects`. `ObjectOrigin::Level` objects are spawned by
-`spawn_level_objects`, are excluded from saving, and have `placeable` and
-`removable` set to `false`. Every world reset — `EcsAdapter::clear_world` and
+`spawn_level_objects` in the shop or `spawn_basement_objects` in the basement,
+are excluded from saving, and have `placeable` and `removable` set to `false`.
+A player-origin group can also be made non-removable for one level by setting
+`ObjectRules::fixed()` on it; the basement stairs use this so the exit survives
+delete mode while keeping its save entry. Every world reset —
+`EcsAdapter::clear_world` and
 `SceneManager::clear_ecs_world` — must drop the `fixed_handles` registry as
 well, otherwise the next level load sees a stale handle and skips spawning
 the fixed object (the shop door vanishes after entering the game from the

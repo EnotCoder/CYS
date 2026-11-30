@@ -76,7 +76,10 @@ impl WeatherFx {
     }
 
     // Возобновляет погодный луп после повторного включения SFX в настройках.
-    pub fn restart_ambient(&self) {
+    pub fn restart_ambient(&self, allow_weather: bool) {
+        if !allow_weather {
+            return;
+        }
         match self.effect {
             Some(Effect::Snow) => crate::audio::play_ambient("snow"),
             Some(Effect::Rain) => crate::audio::play_ambient("rain"),
@@ -89,6 +92,14 @@ impl WeatherFx {
             Season::Winter => Some(Effect::Snow),
             Season::Autumn => Some(Effect::Rain),
             _ => None,
+        }
+    }
+
+    pub(crate) fn effect_for_level(season: Season, level: i32) -> Option<Effect> {
+        if level == -1 {
+            None
+        } else {
+            Self::effect_for(season)
         }
     }
 
@@ -119,7 +130,7 @@ impl WeatherFx {
         season: Season,
         dt: f64,
     ) {
-        let want = Self::effect_for(season);
+        let want = Self::effect_for_level(season, ecs.current_level);
         let bounds = Self::world_bounds(ecs);
         if want.is_some() && bounds.is_none() {
             return;

@@ -94,15 +94,21 @@ origin as the shop. `load_basement_to_ecs` draws it as one virtual-sized sprite
 (`basement.png@20x16`) at `Z_MAP`, classifies its cells with the same atlas
 matching, and stores the resulting tokens in `ecs.map_grid` /
 `ecs.original_tokens`. Dirt tiles become `W`, floor tiles become `0`; there is
-no door override and no seasonal texture swap. The stairs entrance is placed
-at `BASEMENT_EXIT_X/Y = (-17, 9)`, inside the floor. Because the level is
-smaller than the shop, `load_level` fixes the camera at `BASEMENT_CAM_X/Y =
-(-16.5, 6.5)` (the map centre) and resets the scale to `BASEMENT_ZOOM =
-ZOOM_MIN` (`0.4`). `update_camera` ignores drag and arrow keys there, and
-`do_input` ignores wheel/`K`/`L`, so zoom is completely disabled until the
-player returns to the shop. The
+no door override and no seasonal texture swap. It also spawns a level-owned
+`basement_lamp` (a `big_lamp` sprite on `Z_LIGHT` with a warm `PointLight`) at
+`BASEMENT_LAMP_X/Y = (-17, 6)`; because its origin is `Level`, it is excluded
+from saves and cannot be removed. The stairs entrance is placed
+at `BASEMENT_EXIT_X/Y = (-22, 8)`, inside the floor. `place_basement_exit`
+marks its group with `ObjectRules::fixed()`, so delete mode leaves the exit in
+the basement; the shop copy remains removable and is still saved. Because the
+level is smaller than the shop, `load_level` fixes the camera at
+`BASEMENT_CAM_X/Y = (-16.5, 6.5)` (the map centre) and resets the scale to
+`BASEMENT_ZOOM = ZOOM_MIN * 1.5` (`0.6`), which shows a centred crop rather than
+all 16 rows. `update_camera` ignores drag and arrow keys there, and `do_input`
+ignores wheel/`K`/`L`, so zoom is completely disabled until the player returns
+to the shop. The
 `basement_image_map_classifies_floor_and_walls_without_door` and
-`basement_camera_constants_center_the_map_and_fit_its_height` tests guard the
+`basement_camera_constants_center_the_map_and_use_fixed_zoom` tests guard the
 map dimensions, categories, exit position and camera setup.
 
 ## World manifest

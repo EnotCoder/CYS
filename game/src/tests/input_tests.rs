@@ -292,6 +292,20 @@ fn weather_effect_and_bounds_follow_the_map() {
 }
 
 #[test]
+fn weather_is_disabled_in_the_basement() {
+    use crate::ecs::components::Season;
+    use crate::scenes::game::weather_fx::{Effect, WeatherFx};
+
+    assert!(matches!(
+        WeatherFx::effect_for_level(Season::Winter, 0),
+        Some(Effect::Snow)
+    ));
+    assert!(WeatherFx::effect_for_level(Season::Winter, -1).is_none());
+    assert!(WeatherFx::effect_for_level(Season::Autumn, -1).is_none());
+    assert!(WeatherFx::effect_for_level(Season::Spring, -1).is_none());
+}
+
+#[test]
 fn ui_coordinates_roundtrip_through_pixels() {
     let (px, py) = ui_to_pixels(1.5, -0.5, WINDOW);
     let (wx, wy) = crate::ui::system::ndc_to_ui(px, py, WINDOW);

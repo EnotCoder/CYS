@@ -134,7 +134,8 @@ version runs. Both read the same `CONFIG` values.
 `DayNightCycle` runs a `day_cycle_secs` loop: day until `day_secs`, a fade to
 night at `night_start_secs`, night until `night_secs`, then dawn over
 `fade_secs`. `factor()` returns 0..1 dimming for the shader; `time_string()`
-shows the in-game clock.
+shows the in-game clock. The basement ignores the clock:
+`factor_for_level()` returns `1.0` there, so it is always dark.
 
 `Season` is a resource and defaults to winter, so a new game starts with snow.
 The weather panel changes it, and the whole map image follows
@@ -145,7 +146,9 @@ adds particles: snow in winter, rain with thunder in autumn, nothing in spring
 and summer. Particles are ordinary sprites on `Z_WEATHER`, recycled when they
 leave the map. Each season also swaps the background track (`music_spring`,
 `music_summer`, `music_autumn`, `music_winter`), and winter/autumn additionally
-loop `snow.ogg`/`rain.ogg` as weather ambience.
+loop `snow.ogg`/`rain.ogg` as weather ambience. Precipitation is disabled in the
+basement: entering it removes the particles and stops the ambience loop, and
+returning to the shop restores them.
 
 ## Main menu
 
@@ -189,10 +192,13 @@ The basement is a second level (`current_level = -1`) with its own image map
 (`assets/map/basement.png`, 20×16 cells) and its own object list, cached in
 `LevelState`. Like the shop, the map is drawn as one background sprite, but the
 camera is locked to its centre: panning and zooming (wheel and `K`/`L`) are
-disabled, and entry always resets the scale to the minimum `ZOOM_MIN`, so the
-small level stays fully framed. The stairs object switches levels in both
-directions. `BasementPlaced` remembers whether the player has built the
-entrance, so it survives a reload.
+disabled, and entry always resets the scale to `BASEMENT_ZOOM` (`0.6`), which
+frames a centred crop of the map. A fixed `big_lamp` at `BASEMENT_LAMP_X/Y`
+lights the centre with a warm point light; it is level-owned, so it is not saved
+or removable. The stairs object switches levels in both directions. Its
+basement copy has fixed rules, so delete mode cannot remove it there; the shop
+entrance stays removable. `BasementPlaced` remembers whether the player has
+built the entrance, so it survives a reload.
 
 ## Input summary
 

@@ -81,6 +81,7 @@ pub fn load_basement_to_ecs(ecs: &mut EcsAdapter) {
         }
         ecs.map_grid.push(grid_row);
     }
+    crate::data::objects::spawn_basement_objects(ecs);
 }
 
 /// Регистрирует категории клетки для размещения объектов и pathfinding.

@@ -93,6 +93,26 @@ impl NpcScript {
                     tbl.set("candy_y", Value::Nil)?;
                 }
             }
+            match npc_cell_ref.borrow().arcade_pos() {
+                Some(n) => {
+                    tbl.set("arcade_x", n.x)?;
+                    tbl.set("arcade_y", n.y)?;
+                }
+                None => {
+                    tbl.set("arcade_x", Value::Nil)?;
+                    tbl.set("arcade_y", Value::Nil)?;
+                }
+            }
+            match npc_cell_ref.borrow().street_ice_cream_pos() {
+                Some(n) => {
+                    tbl.set("street_ice_cream_x", n.x)?;
+                    tbl.set("street_ice_cream_y", n.y)?;
+                }
+                None => {
+                    tbl.set("street_ice_cream_x", Value::Nil)?;
+                    tbl.set("street_ice_cream_y", Value::Nil)?;
+                }
+            }
             tbl.set("rack_x", npc_cell_ref.borrow().rack_pos().x)?;
             tbl.set("rack_y", npc_cell_ref.borrow().rack_pos().y)?;
             tbl.set("done", npc_cell_ref.borrow().path_done())?;
@@ -204,6 +224,18 @@ impl NpcScript {
             })?;
             tbl.set("take_candy", take_candy)?;
 
+            // Примитив take_street_ice_cream: продать порцию из уличной лавки.
+            let take_street_ice_cream = ctx.create_function({
+                let npc = npc_cell_ref;
+                let ecs = ecs_cell_ref;
+                move |_, (): ()| -> mlua::Result<bool> {
+                    let mut npc_borrow = npc.borrow_mut();
+                    let mut ecs_borrow = ecs.borrow_mut();
+                    Ok(npc_borrow.take_street_ice_cream(&mut **ecs_borrow))
+                }
+            })?;
+            tbl.set("take_street_ice_cream", take_street_ice_cream)?;
+
             // Предикаты: проверка наличия нужных объектов в магазине.
             let cassa_exists = ctx.create_function({
                 let npc = npc_cell_ref;
@@ -237,6 +269,28 @@ impl NpcScript {
                 }
             })?;
             tbl.set("candy_exists", candy_exists)?;
+
+            let arcade_exists = ctx.create_function({
+                let npc = npc_cell_ref;
+                let ecs = ecs_cell_ref;
+                move |_, (): ()| -> mlua::Result<bool> {
+                    let npc_borrow = npc.borrow();
+                    let ecs_borrow = ecs.borrow();
+                    Ok(npc_borrow.arcade_exists(&*ecs_borrow))
+                }
+            })?;
+            tbl.set("arcade_exists", arcade_exists)?;
+
+            let street_ice_cream_exists = ctx.create_function({
+                let npc = npc_cell_ref;
+                let ecs = ecs_cell_ref;
+                move |_, (): ()| -> mlua::Result<bool> {
+                    let npc_borrow = npc.borrow();
+                    let ecs_borrow = ecs.borrow();
+                    Ok(npc_borrow.street_ice_cream_exists(&*ecs_borrow))
+                }
+            })?;
+            tbl.set("street_ice_cream_exists", street_ice_cream_exists)?;
 
             // Примитив find_any_cassa: найти любую свободную кассу (или nil).
             let find_any_cassa = ctx.create_function({
@@ -331,6 +385,43 @@ impl NpcScript {
             })?;
             tbl.set("is_busy", is_busy)?;
 
+            // Дополнительные места (аркада, лавка мороженого) бронируются так же,
+            // как кассы, чтобы покупатели не стояли в одной клетке.
+            let set_spot_busy = ctx.create_function({
+                let npc = npc_cell_ref;
+                let ecs = ecs_cell_ref;
+                move |_, (x, y): (i32, i32)| -> mlua::Result<()> {
+                    let mut npc_borrow = npc.borrow_mut();
+                    let mut ecs_borrow = ecs.borrow_mut();
+                    npc_borrow.reserve_spot(&mut **ecs_borrow, Node::new(x, y));
+                    Ok(())
+                }
+            })?;
+            tbl.set("set_spot_busy", set_spot_busy)?;
+
+            let free_spot = ctx.create_function({
+                let npc = npc_cell_ref;
+                let ecs = ecs_cell_ref;
+                move |_, (): ()| -> mlua::Result<()> {
+                    let mut npc_borrow = npc.borrow_mut();
+                    let mut ecs_borrow = ecs.borrow_mut();
+                    npc_borrow.release_spot(&mut **ecs_borrow);
+                    Ok(())
+                }
+            })?;
+            tbl.set("free_spot", free_spot)?;
+
+            let is_spot_busy = ctx.create_function({
+                let npc = npc_cell_ref;
+                let ecs = ecs_cell_ref;
+                move |_, (x, y): (i32, i32)| -> mlua::Result<bool> {
+                    let npc_borrow = npc.borrow();
+                    let ecs_borrow = ecs.borrow();
+                    Ok(!npc_borrow.is_spot_free(&*ecs_borrow, Node::new(x, y)))
+                }
+            })?;
+            tbl.set("is_spot_busy", is_spot_busy)?;
+
             // Примитив log: вывод отладочных сообщений из скрипта в консоль.
             let log = ctx.create_function(|_, msg: String| -> mlua::Result<()> {
                 println!("[npc.lua] {}", msg);
@@ -362,7 +453,16 @@ impl NpcScript {
                     crate::scripts::mods::ModArg::Bool(tbl.get::<bool>("done")?),
                 ),
             ];
-            for key in ["cassa_x", "cassa_y", "rack_x", "rack_y"] {
+            for key in [
+                "cassa_x",
+                "cassa_y",
+                "rack_x",
+                "rack_y",
+                "arcade_x",
+                "arcade_y",
+                "street_ice_cream_x",
+                "street_ice_cream_y",
+            ] {
                 if let Ok(value) = tbl.get::<i32>(key) {
                     mod_fields.push((key, crate::scripts::mods::ModArg::Int(value as i64)));
                 }

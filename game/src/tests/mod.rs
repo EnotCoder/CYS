@@ -262,6 +262,8 @@ fn shopper_walks_in_through_the_door_and_back_out() {
         rack_pos,
         cassa_pos,
         None,
+        None,
+        None,
         TEX_BOB_IDLE,
         TEX_BOB_WALK_1,
         TEX_BOB_WALK_2,

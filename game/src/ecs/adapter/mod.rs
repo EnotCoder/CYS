@@ -13,8 +13,8 @@ pub mod render;
 use crate::core::constants::*;
 use crate::core::util;
 use crate::ecs::components::{
-    BasementPlaced, BusyCassas, DoorProgress, FenceComponent, FoodStorage, Money, ObjectTag,
-    PlacementError, PointLight, Rotation, Season, ShopDenied, ShopOwned, ShopperTag,
+    BasementPlaced, BusyCassas, BusySpots, DoorProgress, FenceComponent, FoodStorage, Money,
+    ObjectTag, PlacementError, PointLight, Rotation, Season, ShopDenied, ShopOwned, ShopperTag,
     SpriteComponent, TotalFood, Transform,
 };
 use crate::ecs::particles::PlacementFxEvent;
@@ -88,6 +88,7 @@ impl EcsAdapter {
         });
         world.insert(TotalFood(0));
         world.insert(BusyCassas(HashSet::new()));
+        world.insert(BusySpots(HashSet::new()));
         world.insert(DoorProgress::new());
         let cfg = crate::scripts::config::BalanceConfig::load();
         world.insert(Money(cfg.start_money));

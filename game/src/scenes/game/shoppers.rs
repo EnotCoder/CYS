@@ -5,6 +5,7 @@ use crate::core::constants::*;
 use crate::core::util::rand01;
 use crate::data::map::pathfinding::Node;
 use crate::ecs::components::{FoodStorage, ObjectTag, Transform};
+use crate::GroupInfoResource;
 use crate::npc::ShopperNpc;
 use crate::scripts::config::BalanceConfig;
 use crate::scripts::npc::NpcScript;
@@ -18,9 +19,9 @@ use std::collections::HashSet;
 // ========================================================================
 //  Периодически спавнит покупателей (ShopperNpc) в точке входа магазина,
 //  пока есть стеллажи с едой и открытая касса. Направляет их к случайным
-//  стеллажам, кассе и выходу. Управляет таймингами спавна и паузой после
-//  ухода покупателя. Редко спавнится Марк, при этом одновременно в магазине
-//  может находиться только один Марк.
+//  стеллажам, кассе, аркаде, уличной лавке мороженого и выходу. Управляет
+//  таймингами спавна и паузой после ухода покупателя. Редко спавнится Марк,
+//  при этом одновременно в магазине может находиться только один Марк.
 
 fn roll_mark(seed: u32, chance: f64) -> bool {
     if chance <= 0.0 {
@@ -80,14 +81,16 @@ impl ShopperManager {
         walkable: &HashSet<Node>,
         config: &BalanceConfig,
     ) {
-        // Собираем позиции всех касс и стеллажей/витрин с остатком еды
-        let (all_racks, all_cassas, all_candies) = {
+        // Собираем позиции всех касс, стеллажей/витрин и дополнительных целей
+        let (all_racks, all_cassas, all_candies, all_arcades, all_ice_creams) = {
             let tags = ecs.world.read_storage::<ObjectTag>();
             let foods = ecs.world.read_storage::<FoodStorage>();
             let transforms = ecs.world.read_storage::<Transform>();
             let mut racks = Vec::new();
             let mut cassas = Vec::new();
             let mut candies = Vec::new();
+            let mut arcades = Vec::new();
+            let mut ice_creams = Vec::new();
             for (tag, transform) in (&tags, &transforms).join() {
                 if tag.name == "cassa" {
                     cassas.push(Node::new(
@@ -111,7 +114,22 @@ impl ShopperManager {
                     ));
                 }
             }
-            (racks, cassas, candies)
+            // Дополнительные цели: клетки, куда покупатель подходит.
+            let groups = ecs.world.read_resource::<GroupInfoResource>();
+            for group in groups.groups.values() {
+                if group.name == "arcade_machine" {
+                    let access = Node::new(group.pos_x, group.pos_y + 1);
+                    if walkable.contains(&access) {
+                        arcades.push(access);
+                    }
+                } else if group.name == "street_ice_cream" {
+                    let access = Node::new(group.pos_x + 1, group.pos_y + 2);
+                    if walkable.contains(&access) {
+                        ice_creams.push(access);
+                    }
+                }
+            }
+            (racks, cassas, candies, arcades, ice_creams)
         };
         if !all_racks.is_empty() && !all_cassas.is_empty() {
             // Случайный выбор целей через время системы (играет роль seed)
@@ -123,6 +141,16 @@ impl ShopperManager {
             let cassa = all_cassas[((seed >> 16) as usize) % all_cassas.len()];
             let candy_pos = if !all_candies.is_empty() {
                 Some(all_candies[((seed >> 8) as usize) % all_candies.len()])
+            } else {
+                None
+            };
+            let arcade_pos = if !all_arcades.is_empty() {
+                Some(all_arcades[((seed >> 24) as usize) % all_arcades.len()])
+            } else {
+                None
+            };
+            let ice_cream_pos = if !all_ice_creams.is_empty() {
+                Some(all_ice_creams[(seed.wrapping_mul(31) as usize) % all_ice_creams.len()])
             } else {
                 None
             };
@@ -143,7 +171,17 @@ impl ShopperManager {
                 }
             };
             if let Some(shopper) = ShopperNpc::spawn(
-                ecs, walkable, spawn_node, rack, cassa, candy_pos, tex_idle, tex_walk_1, tex_walk_2,
+                ecs,
+                walkable,
+                spawn_node,
+                rack,
+                cassa,
+                candy_pos,
+                arcade_pos,
+                ice_cream_pos,
+                tex_idle,
+                tex_walk_1,
+                tex_walk_2,
             ) {
                 self.shoppers.push(shopper);
             }

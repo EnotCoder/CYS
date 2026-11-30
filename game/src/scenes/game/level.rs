@@ -168,6 +168,7 @@ impl GameScene {
                         } else if obj.slot_name == "rack"
                             || obj.slot_name == "box"
                             || obj.slot_name == "candies"
+                            || obj.slot_name == "street_ice_cream"
                         {
                             ecs.world
                                 .write_storage::<FoodStorage>()

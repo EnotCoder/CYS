@@ -11,7 +11,7 @@
 
 use super::{ShopperNpc, ShopperState};
 use crate::data::map::pathfinding::Node;
-use crate::ecs::components::{BusyCassas, FoodStorage, ObjectTag, Transform};
+use crate::ecs::components::{BusyCassas, BusySpots, FoodStorage, ObjectTag, Transform};
 use crate::EcsAdapter;
 use specs::Join;
 use specs::WorldExt;
@@ -162,4 +162,96 @@ impl ShopperNpc {
             self.state = ShopperState::GoingToCassa;
         }
     }
+
+    pub(crate) fn arcade_exists(&self, ecs: &EcsAdapter) -> bool {
+        let Some(target) = self.arcade_pos else {
+            return false;
+        };
+        let origin = Node::new(target.x, target.y - 1);
+        let tags = ecs.world.read_storage::<ObjectTag>();
+        let transforms = ecs.world.read_storage::<Transform>();
+        (&tags, &transforms).join().any(|(tag, transform)| {
+            tag.name == "arcade_machine"
+                && transform.position[0] as i32 == origin.x
+                && transform.position[1] as i32 == origin.y
+        })
+    }
+
+    pub(crate) fn street_ice_cream_exists(&self, ecs: &EcsAdapter) -> bool {
+        let Some(target) = self.street_ice_cream_pos else {
+            return false;
+        };
+        let origin = street_ice_cream_origin(target);
+        let tags = ecs.world.read_storage::<ObjectTag>();
+        let transforms = ecs.world.read_storage::<Transform>();
+        (&tags, &transforms).join().any(|(tag, transform)| {
+            tag.name == "street_ice_cream"
+                && transform.position[0] as i32 == origin.x
+                && transform.position[1] as i32 == origin.y
+        })
+    }
+
+    pub(crate) fn take_street_ice_cream(&mut self, ecs: &mut EcsAdapter) -> bool {
+        let Some(target) = self.street_ice_cream_pos else {
+            return false;
+        };
+        let origin = street_ice_cream_origin(target);
+        let taken = {
+            let tags = ecs.world.read_storage::<ObjectTag>();
+            let transforms = ecs.world.read_storage::<Transform>();
+            let mut foods = ecs.world.write_storage::<FoodStorage>();
+            let mut taken = false;
+            for (tag, transform, food) in (&tags, &transforms, &mut foods).join() {
+                if tag.name == "street_ice_cream"
+                    && transform.position[0] as i32 == origin.x
+                    && transform.position[1] as i32 == origin.y
+                    && food.food_count > 0
+                {
+                    food.food_count -= 1;
+                    taken = true;
+                    break;
+                }
+            }
+            taken
+        };
+        if taken {
+            ecs.update_object_textures();
+            crate::audio::play("candy");
+        }
+        taken
+    }
+
+    pub(crate) fn reserve_spot(&mut self, ecs: &mut EcsAdapter, spot: Node) {
+        ecs.world
+            .write_resource::<BusySpots>()
+            .0
+            .insert((spot.x, spot.y));
+        self.spot = Some(spot);
+        self.spot_reserved = true;
+    }
+
+    pub(crate) fn release_spot(&mut self, ecs: &mut EcsAdapter) {
+        if self.spot_reserved {
+            if let Some(spot) = self.spot {
+                ecs.world
+                    .write_resource::<BusySpots>()
+                    .0
+                    .remove(&(spot.x, spot.y));
+            }
+        }
+        self.spot = None;
+        self.spot_reserved = false;
+    }
+
+    pub(crate) fn is_spot_free(&self, ecs: &EcsAdapter, spot: Node) -> bool {
+        !ecs
+            .world
+            .read_resource::<BusySpots>()
+            .0
+            .contains(&(spot.x, spot.y))
+    }
+}
+
+fn street_ice_cream_origin(target: Node) -> Node {
+    Node::new(target.x - 1, target.y - 2)
 }

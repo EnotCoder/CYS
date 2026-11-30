@@ -3,11 +3,12 @@
 
 // ========================================================================
 //  ShopperNpc — покупатель: состояние-автомат (GoingToRack/Cassa/Candies/
-//  Exit...), спавн с фейдом, API для Lua (state_int, take_food, ...),
-//  update (Lua npc.lua либо fallback-автомат на Rust).
+//  Arcade/StreetIceCream/Exit...), спавн с фейдом, API для Lua
+//  (state_int, take_food, ...), update (Lua npc.lua либо fallback-автомат на Rust).
 // ========================================================================
 
 use crate::core::constants::*;
+use crate::core::util::rand01;
 use crate::data::map::pathfinding::{find_path, Node};
 use crate::ecs::components::{BusyCassas, Money};
 use crate::EcsAdapter;
@@ -26,6 +27,10 @@ enum ShopperState {
     GoingToCandies,
     AtCandies,
     GoingToExit,
+    GoingToArcade,
+    AtArcade,
+    GoingToStreetIceCream,
+    AtStreetIceCream,
 }
 
 pub struct ShopperNpc {
@@ -38,6 +43,10 @@ pub struct ShopperNpc {
     rack_pos: Node,
     cassa_pos: Node,
     candy_pos: Option<Node>,
+    arcade_pos: Option<Node>,
+    street_ice_cream_pos: Option<Node>,
+    spot: Option<Node>,
+    spot_reserved: bool,
     spawn_world: (f32, f32),
     exit_target: Option<(f32, f32)>,
     exiting: bool,
@@ -62,6 +71,8 @@ impl ShopperNpc {
         rack_pos: Node,
         cassa_pos: Node,
         candy_pos: Option<Node>,
+        arcade_pos: Option<Node>,
+        street_ice_cream_pos: Option<Node>,
         tex_idle: &'static str,
         tex_walk_1: &'static str,
         tex_walk_2: &'static str,
@@ -110,6 +121,10 @@ impl ShopperNpc {
             rack_pos,
             cassa_pos,
             candy_pos,
+            arcade_pos,
+            street_ice_cream_pos,
+            spot: None,
+            spot_reserved: false,
             spawn_world: (sx, sy),
             exit_target: None,
             exiting: false,
@@ -139,8 +154,24 @@ impl ShopperNpc {
         self.food_taken
     }
 
+    fn is_extra_state(&self) -> bool {
+        matches!(
+            self.state,
+            ShopperState::GoingToArcade
+                | ShopperState::AtArcade
+                | ShopperState::GoingToStreetIceCream
+                | ShopperState::AtStreetIceCream
+        )
+    }
+
     fn is_idle(&self) -> bool {
-        matches!(self.state, ShopperState::AtCassa | ShopperState::AtCandies)
+        matches!(
+            self.state,
+            ShopperState::AtCassa
+                | ShopperState::AtCandies
+                | ShopperState::AtArcade
+                | ShopperState::AtStreetIceCream
+        )
     }
 
     /// Кадры idle из пака могут быть набором файлов — крутим их с тем же fps.
@@ -197,6 +228,10 @@ impl ShopperNpc {
             ShopperState::GoingToCandies => 4,
             ShopperState::AtCandies => 5,
             ShopperState::GoingToExit => 6,
+            ShopperState::GoingToArcade => 7,
+            ShopperState::AtArcade => 8,
+            ShopperState::GoingToStreetIceCream => 9,
+            ShopperState::AtStreetIceCream => 10,
         }
     }
 
@@ -207,6 +242,10 @@ impl ShopperNpc {
             4 => ShopperState::GoingToCandies,
             5 => ShopperState::AtCandies,
             6 => ShopperState::GoingToExit,
+            7 => ShopperState::GoingToArcade,
+            8 => ShopperState::AtArcade,
+            9 => ShopperState::GoingToStreetIceCream,
+            10 => ShopperState::AtStreetIceCream,
             _ => ShopperState::GoingToRack,
         };
     }
@@ -239,6 +278,14 @@ impl ShopperNpc {
         self.candy_pos
     }
 
+    pub fn arcade_pos(&self) -> Option<Node> {
+        self.arcade_pos
+    }
+
+    pub fn street_ice_cream_pos(&self) -> Option<Node> {
+        self.street_ice_cream_pos
+    }
+
     pub fn is_food_taken(&self) -> bool {
         self.food_taken
     }
@@ -264,6 +311,7 @@ impl ShopperNpc {
             .read_resource::<crate::scripts::config::BalanceConfig>()
             .npc_fade_speed;
         if self.despawning {
+            self.release_spot(ecs);
             self.alpha = (self.alpha - dt as f32 * fade).max(0.0);
             ecs.update_sprite_alpha(self.entity, self.alpha);
             if self.alpha <= 0.0 {
@@ -292,10 +340,106 @@ impl ShopperNpc {
         self.update_fallback(ecs, dt, walkable)
     }
 
+    fn roll(seed: u32, shift: u32, chance: f64) -> bool {
+        if chance <= 0.0 {
+            return false;
+        }
+        if chance >= 1.0 {
+            return true;
+        }
+        let mut state = (seed as u64) ^ ((shift as u64) << 32);
+        (rand01(&mut state) as f64) < chance
+    }
+
+    fn activity_seed() -> u32 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .subsec_nanos()
+    }
+
+    /// Направляет покупателя после оплаты: к конфетам, аркаде, лавке
+    /// мороженого или сразу к выходу. Один дополнительный визит за раз.
+    fn choose_extra(
+        &mut self,
+        ecs: &mut EcsAdapter,
+        walkable: &std::collections::HashSet<Node>,
+        include_candy: bool,
+        allow_arcade: bool,
+        allow_ice_cream: bool,
+    ) {
+        if self.exiting {
+            self.release_spot(ecs);
+            if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
+                self.state = ShopperState::GoingToExit;
+            }
+            return;
+        }
+
+        let (candy_chance, arcade_chance, ice_cream_chance) = {
+            let cfg = ecs
+                .world
+                .read_resource::<crate::scripts::config::BalanceConfig>();
+            (
+                cfg.candy_chance,
+                cfg.arcade_chance,
+                cfg.street_ice_cream_chance,
+            )
+        };
+        let seed = Self::activity_seed();
+
+        let want_candy = include_candy
+            && self.candy_pos.is_some()
+            && Self::roll(seed, 1, candy_chance)
+            && self.candy_exists(ecs);
+        if want_candy {
+            if self.start_path(ecs, walkable, self.candy_pos.unwrap()) {
+                self.state = ShopperState::GoingToCandies;
+                return;
+            }
+        }
+
+        if allow_arcade
+            && !self.exiting
+            && self.arcade_pos.is_some()
+            && Self::roll(seed, 2, arcade_chance)
+            && self.arcade_exists(ecs)
+        {
+            let pos = self.arcade_pos.unwrap();
+            if self.is_spot_free(ecs, pos) && self.start_path(ecs, walkable, pos) {
+                self.reserve_spot(ecs, pos);
+                self.state = ShopperState::GoingToArcade;
+                return;
+            }
+        }
+
+        if allow_ice_cream
+            && !self.exiting
+            && self.street_ice_cream_pos.is_some()
+            && Self::roll(seed, 3, ice_cream_chance)
+            && self.street_ice_cream_exists(ecs)
+        {
+            let pos = self.street_ice_cream_pos.unwrap();
+            if self.is_spot_free(ecs, pos) && self.start_path(ecs, walkable, pos) {
+                self.reserve_spot(ecs, pos);
+                self.state = ShopperState::GoingToStreetIceCream;
+                return;
+            }
+        }
+
+        if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
+            self.state = ShopperState::GoingToExit;
+        }
+    }
+
     /// Оригинальный Rust-автомат (fallback, если не загружен/упал Lua-скрипт).
     fn update_fallback(&mut self, ecs: &mut EcsAdapter, dt: f64, walkable: &HashSet<Node>) -> bool {
-        // Если касса удалена — переключиться на другую или уйти
-        if !matches!(self.state, ShopperState::GoingToExit) && !self.cassa_exists(ecs) {
+        // Если касса удалена — переключиться на другую или уйти.
+        // Дополнительные визиты (аркада/мороженое) уже оплачены, их не трогаем.
+        if !self.is_extra_state()
+            && !matches!(self.state, ShopperState::GoingToExit)
+            && !self.cassa_exists(ecs)
+        {
             if let Some(cassa) = Self::find_any_cassa(ecs) {
                 if self.food_taken {
                     self.reroute_to_cassa(ecs, walkable, cassa);
@@ -332,6 +476,14 @@ impl ShopperNpc {
         if !self.exiting && !self.food_taken && matches!(self.state, ShopperState::GoingToExit) {
             if self.start_path(ecs, walkable, self.rack_pos) {
                 self.state = ShopperState::GoingToRack;
+            }
+        }
+        // Магазин закрыли во время дополнительного визита — освобождаем место и уходим.
+        if self.exiting && self.is_extra_state() {
+            self.release_spot(ecs);
+            if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
+                self.state = ShopperState::GoingToExit;
+                return false;
             }
         }
 
@@ -395,43 +547,20 @@ impl ShopperNpc {
                         .write_resource::<BusyCassas>()
                         .0
                         .remove(&(self.cassa_pos.x, self.cassa_pos.y));
-                    let cfg = ecs
+                    let income = ecs
                         .world
-                        .read_resource::<crate::scripts::config::BalanceConfig>();
-                    ecs.world.write_resource::<Money>().0 += cfg.money_at_cassa;
+                        .read_resource::<crate::scripts::config::BalanceConfig>()
+                        .money_at_cassa;
+                    ecs.world.write_resource::<Money>().0 += income;
                     crate::audio::play("cash");
-                    // Шанс зайти за конфетами (config.candy_chance)
-                    let want_candy = self.candy_pos.is_some()
-                        && (cfg.candy_chance as f64) > 0.0
-                        && std::time::SystemTime::now()
-                            .duration_since(std::time::UNIX_EPOCH)
-                            .unwrap()
-                            .subsec_nanos()
-                            % 100
-                            < (cfg.candy_chance * 100.0) as u32
-                        && self.candy_exists(ecs);
-                    if want_candy {
-                        if self.start_path(ecs, walkable, self.candy_pos.unwrap()) {
-                            self.state = ShopperState::GoingToCandies;
-                        } else {
-                            if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
-                                self.state = ShopperState::GoingToExit;
-                            }
-                        }
-                    } else {
-                        if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
-                            self.state = ShopperState::GoingToExit;
-                        }
-                    }
+                    self.choose_extra(ecs, walkable, true, true, true);
                 }
             }
 
             ShopperState::GoingToCandies => {
-                // If candy was deleted or ran out, skip to exit
+                // If candy was deleted or ran out, skip it and consider an extra visit
                 if !self.candy_exists(ecs) {
-                    if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
-                        self.state = ShopperState::GoingToExit;
-                    }
+                    self.choose_extra(ecs, walkable, false, true, true);
                     return false;
                 }
                 if self.path_index >= self.path.len() {
@@ -451,10 +580,88 @@ impl ShopperNpc {
                 self.state_timer -= dt;
                 self.set_idle(ecs);
                 if self.state_timer <= 0.0 {
-                    ecs.world.write_resource::<Money>().0 += ecs
+                    let income = ecs
                         .world
                         .read_resource::<crate::scripts::config::BalanceConfig>()
                         .money_at_candy;
+                    ecs.world.write_resource::<Money>().0 += income;
+                    crate::audio::play("cash");
+                    self.choose_extra(ecs, walkable, false, true, true);
+                }
+            }
+
+            ShopperState::GoingToArcade => {
+                if self.exiting || !self.arcade_exists(ecs) {
+                    self.release_spot(ecs);
+                    if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
+                        self.state = ShopperState::GoingToExit;
+                    }
+                    return false;
+                }
+                if self.path_index >= self.path.len() {
+                    self.set_idle(ecs);
+                    self.state = ShopperState::AtArcade;
+                    self.state_timer = ecs
+                        .world
+                        .read_resource::<crate::scripts::config::BalanceConfig>()
+                        .arcade_wait_secs;
+                    return false;
+                }
+                self.walk_toward(ecs, dt);
+            }
+
+            ShopperState::AtArcade => {
+                self.state_timer -= dt;
+                self.set_idle(ecs);
+                if self.state_timer <= 0.0 {
+                    self.release_spot(ecs);
+                    let income = ecs
+                        .world
+                        .read_resource::<crate::scripts::config::BalanceConfig>()
+                        .money_at_arcade;
+                    ecs.world.write_resource::<Money>().0 += income;
+                    crate::audio::play("coin");
+                    self.choose_extra(ecs, walkable, false, false, true);
+                }
+            }
+
+            ShopperState::GoingToStreetIceCream => {
+                if self.exiting || !self.street_ice_cream_exists(ecs) {
+                    self.release_spot(ecs);
+                    if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
+                        self.state = ShopperState::GoingToExit;
+                    }
+                    return false;
+                }
+                if self.path_index >= self.path.len() {
+                    self.set_idle(ecs);
+                    if !self.take_street_ice_cream(ecs) {
+                        self.release_spot(ecs);
+                        if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
+                            self.state = ShopperState::GoingToExit;
+                        }
+                        return false;
+                    }
+                    self.state = ShopperState::AtStreetIceCream;
+                    self.state_timer = ecs
+                        .world
+                        .read_resource::<crate::scripts::config::BalanceConfig>()
+                        .street_ice_cream_wait_secs;
+                    return false;
+                }
+                self.walk_toward(ecs, dt);
+            }
+
+            ShopperState::AtStreetIceCream => {
+                self.state_timer -= dt;
+                self.set_idle(ecs);
+                if self.state_timer <= 0.0 {
+                    self.release_spot(ecs);
+                    let income = ecs
+                        .world
+                        .read_resource::<crate::scripts::config::BalanceConfig>()
+                        .money_at_street_ice_cream;
+                    ecs.world.write_resource::<Money>().0 += income;
                     crate::audio::play("cash");
                     if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
                         self.state = ShopperState::GoingToExit;

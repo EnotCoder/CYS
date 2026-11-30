@@ -61,6 +61,12 @@ register).
 | `money_at_cassa` | 5 | income per food item sold at the register |
 | `money_at_candy` | 1 | income per candy |
 | `candy_chance` | 0.2 | chance a shopper also visits the candy display |
+| `arcade_chance` | 0.15 | chance a shopper plays the arcade after paying |
+| `arcade_wait_secs` | 2.5 | time spent at the arcade |
+| `money_at_arcade` | 2 | income per game |
+| `street_ice_cream_chance` | 0.25 | chance a shopper visits the outdoor ice cream stall |
+| `street_ice_cream_wait_secs` | 2.0 | time spent at the stall |
+| `money_at_street_ice_cream` | 3 | income per portion |
 | `mark_chance` | 0.05 | chance a spawned shopper is Mark instead of a regular character |
 
 Rent is subtracted as `min(money, rent)` — the balance never goes negative.
@@ -76,8 +82,11 @@ once and records it in `ShopOwned`, which is saved per world.
 Food flows: a box regenerates `food_regen_amount` every `food_regen_tick`
 seconds up to `max_food_box`. Interacting with a box puts food into the active
 slot's storage; a rack holds `max_food_rack`, candies hold `max_food_candies`
-and start with `candies_start_food`. Shoppers take food from racks and candies
-and pay at the register.
+and start with `candies_start_food`. The outdoor ice cream stall holds
+`max_food_street_ice_cream` portions and starts with
+`street_ice_cream_start_food`. Shoppers take food from racks and candies and
+pay at the register; a shopper visiting the stall takes one portion and pays
+for it.
 
 ## Shoppers
 
@@ -85,11 +94,25 @@ and pay at the register.
 `shopper_spawn_interval` and up to `max_shoppers`, with
 `shopper_spawn_cooldown` after a shopper leaves. A shopper spawns on the
 sidewalk at `spawn_x/spawn_y`, picks a random non-empty rack, a free register
-and optionally the candy display, then:
+and optionally the candy display, an arcade machine and an ice cream stall,
+then:
 
 ```
-GoingToRack → GoingToCassa → AtCassa → GoingToCandies → AtCandies → GoingToExit
+GoingToRack → GoingToCassa → AtCassa → [GoingToCandies → AtCandies]
+            → [GoingToArcade → AtArcade]
+            → [GoingToStreetIceCream → AtStreetIceCream]
+            → GoingToExit
 ```
+
+The brackets are optional visits, always in that order: candy is rolled after
+the register, the arcade after candy (or the register), and the stall after the
+arcade (or candy/register). Each roll picks at most one destination; the stall
+never leads back to the arcade. The arcade and the stall are extra visits after
+a purchase, so a shopper still needs a stocked rack and a register to spawn.
+Both use a reserved approach cell (`BusySpots`) so two shoppers cannot stand
+there at once; the reservation is released when the visit ends, the shop
+closes, the object disappears, or the shopper despawns. The stall skips a
+shopper when its portions run out.
 
 Movement is A* on walkable cells, 4-directional, with `npc_speed` cells per
 second. Walk frames come from the season-independent character sets and are

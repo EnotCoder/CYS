@@ -59,6 +59,7 @@ A sprite is a quad with a texture, an atlas frame (`[col, row]`), an atlas size
 | `GroupInfoResource` | resource | group id → entities, size, name, origin, rules |
 | `Money`, `TotalFood` | resource | economy counters |
 | `BusyCassas` | resource | registers currently reserved by shoppers |
+| `BusySpots` | resource | approach cells reserved at the arcade and ice cream stall |
 | `BasementPlaced` | resource | whether the basement entrance exists |
 | `ShopOwned` | resource | purchased shop items |
 | `Season` | resource | `Summer`, `Spring`, `Autumn`, `Winter` |

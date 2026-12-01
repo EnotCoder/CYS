@@ -218,5 +218,6 @@ built the entrance, so it survives a reload.
 | camera | drag in `move`, arrows | one-finger drag in `move` |
 | zoom | wheel, `K`/`L`, pinch | two-finger pinch |
 | settings / pause | `Esc` | gear icon, Back button |
+| toggle fullscreen | `F11` | — |
 | quick save | `Ctrl+S` | autosave on exit |
 | menu (after bankruptcy) | `R` | Menu button |

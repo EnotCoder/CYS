@@ -24,6 +24,12 @@ use winit::dpi::PhysicalSize;
 use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
+#[cfg(not(target_os = "android"))]
+use winit::{
+    event::{ElementState, KeyEvent},
+    keyboard::{KeyCode, PhysicalKey},
+    window::Fullscreen,
+};
 
 struct App {
     // Окно используется в течение всей жизни приложения (leak в 'static)
@@ -387,6 +393,30 @@ impl ApplicationHandler for App {
         _window_id: WindowId,
         event: WindowEvent,
     ) {
+        #[cfg(not(target_os = "android"))]
+        if matches!(
+            &event,
+            WindowEvent::KeyboardInput {
+                event: KeyEvent {
+                    state: ElementState::Pressed,
+                    physical_key: PhysicalKey::Code(KeyCode::F11),
+                    repeat: false,
+                    ..
+                },
+                ..
+            }
+        ) {
+            if let Some(window) = self.window {
+                let target = if window.fullscreen().is_some() {
+                    None
+                } else {
+                    Some(Fullscreen::Borderless(None))
+                };
+                window.set_fullscreen(target);
+            }
+            return;
+        }
+
         self.input.process_window_event(&event);
 
         match &event {

@@ -122,6 +122,12 @@ The settings panel switches the surface present mode at runtime:
 No restart is needed; the scene returns `SceneAction::VsyncToggle(bool)` and
 `App` reconfigures the surface.
 
+## Fullscreen
+
+On desktop, `F11` toggles borderless fullscreen on the current monitor. Leaving
+fullscreen restores the windowed size, and the resulting resize reconfigures the
+wgpu surface. Android stays fullscreen through its activity theme.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |

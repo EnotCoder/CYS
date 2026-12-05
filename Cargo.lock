@@ -506,6 +506,7 @@ name = "cys-engine"
 version = "0.1.3"
 dependencies = [
  "ab_glyph",
+ "android-activity",
  "bytemuck",
  "image",
  "pollster",

@@ -13,6 +13,20 @@ Write-Host "Building CYS $Version for Windows..."
 cargo build --release
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+New-Item -ItemType Directory -Force -Path dist | Out-Null
+
+$stage = "dist\cys-$Version-windows-x86_64"
+Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force -Path $stage | Out-Null
+Copy-Item "target\release\cys.exe" $stage
+Copy-Item -Recurse assets "$stage\assets"
+Copy-Item LICENSE, README.md $stage
+$zip = "dist\cys-$Version-windows-x86_64.zip"
+Remove-Item -Force $zip -ErrorAction SilentlyContinue
+Compress-Archive -Path "$stage\*" -DestinationPath $zip
+Remove-Item -Recurse -Force $stage
+Write-Host "Zip: $zip"
+
 $issc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
 if (-not $issc) {
     foreach ($candidate in @(

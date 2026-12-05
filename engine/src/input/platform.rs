@@ -16,6 +16,35 @@ use winit_input_helper::WinitInputHelper;
 
 static ANY_KEY_PRESSED: AtomicBool = AtomicBool::new(false);
 
+/// Мост к нативному Android EditText. Сцена меню живёт в `game` и не может
+/// зависеть от `app`, поэтому `android_main` регистрирует здесь функции JNI.
+#[cfg(target_os = "android")]
+#[derive(Clone, Copy)]
+pub struct AndroidTextBridge {
+    pub value: fn() -> Option<(String, bool)>,
+    pub set: fn(&str),
+}
+
+#[cfg(target_os = "android")]
+static ANDROID_TEXT_BRIDGE: std::sync::OnceLock<AndroidTextBridge> = std::sync::OnceLock::new();
+
+#[cfg(target_os = "android")]
+pub fn set_android_text_bridge(bridge: AndroidTextBridge) {
+    let _ = ANDROID_TEXT_BRIDGE.set(bridge);
+}
+
+#[cfg(target_os = "android")]
+pub fn android_text_input_value() -> Option<(String, bool)> {
+    ANDROID_TEXT_BRIDGE.get().and_then(|bridge| (bridge.value)())
+}
+
+#[cfg(target_os = "android")]
+pub fn set_android_text_input_value(value: &str) {
+    if let Some(bridge) = ANDROID_TEXT_BRIDGE.get() {
+        (bridge.set)(value);
+    }
+}
+
 pub fn any_key_pressed() -> bool {
     ANY_KEY_PRESSED.load(Ordering::Relaxed)
 }

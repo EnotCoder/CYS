@@ -5,8 +5,10 @@
 // windres из mingw-w64 (x86_64-w64-mingw32-windres).
 
 pub fn embed_icon() {
+    let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR");
+    let icon = std::path::Path::new(&manifest).join("../build/icons/app.ico");
     let mut res = winres::WindowsResource::new();
-    res.set_icon("build/icons/app.ico");
+    res.set_icon(icon.to_str().expect("icon path is valid UTF-8"));
     if !cfg!(target_os = "windows") {
         let tool = match std::env::var("TARGET").as_deref() {
             Ok("x86_64-pc-windows-gnu") => "x86_64-w64-mingw32-windres",

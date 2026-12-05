@@ -28,3 +28,7 @@ rodio.workspace = true
 # mingw не имеет импорт-либы vulkan-1: на Windows используем Dx12 + WGSL.
 [target.'cfg(target_os = "windows")'.dependencies]
 wgpu = { version = "30", default-features = false, features = ["dx12", "wgsl"] }
+
+# APK assets читаются через AAssetManager, которому нужен AndroidApp.
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }

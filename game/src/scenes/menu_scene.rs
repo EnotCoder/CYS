@@ -1526,7 +1526,9 @@ impl MenuScene {
         let mut typed = TEXT_INPUT.take();
         let mut enter = false;
         #[cfg(target_os = "android")]
-        if let Some((text, native_enter)) = crate::android::text_input_value() {
+        if let Some((text, native_enter)) =
+            cys_engine::input::platform::android_text_input_value()
+        {
             let original_len = text.chars().count();
             self.name_buffer = text
                 .chars()
@@ -1534,7 +1536,7 @@ impl MenuScene {
                 .take(20)
                 .collect();
             if original_len > 20 {
-                crate::android::set_text_input_value(&self.name_buffer);
+                cys_engine::input::platform::set_android_text_input_value(&self.name_buffer);
             }
             enter = native_enter;
             typed.clear();

@@ -1,6 +1,7 @@
 /target
 /dist
 .env
+release.keystore
 data/
 !game/src/data/
 !game/src/data/**

@@ -41,6 +41,12 @@ fn android_main(app: AndroidApp) {
     // Сохраняем ссылку на AndroidApp для чтения ассетов из APK.
     cys_engine::core::asset::set_android_app(app.clone());
     init_text_input(&app);
+    cys_engine::input::platform::set_android_text_bridge(
+        cys_engine::input::platform::AndroidTextBridge {
+            value: text_input_value,
+            set: set_text_input_value,
+        },
+    );
 
     // Прячем системную статус-панель (время/батарея/уведомления) — как в
     // обычных мобильных играх. FLAG_FULLSCREEN скрывает верхнюю панель.

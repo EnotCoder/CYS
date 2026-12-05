@@ -1,11 +1,13 @@
 # Packaging
 
-CYS ships as three artifacts, all built locally from the same source tree:
+CYS ships as five artifacts, all built locally from the same source tree:
 
 | Artifact | Built by | Target |
 |---|---|---|
 | `cys-<version>-linux-<arch>.tar.gz` | `build/linux/build.sh` | any Linux distribution |
+| `cys-<version>-linux-<arch>.zip` | `build/linux/build.sh` | any Linux distribution |
 | `cys_<version>_<arch>.deb` | `cargo deb` via the same script | Debian / Ubuntu |
+| `CYS-<version>-<arch>.AppImage` | `build/linux/build-appimage.sh` | portable Linux executable |
 | `CYS-<version>-setup.exe` | `build/windows/build.ps1` + Inno Setup 6 | Windows 10/11 |
 
 The release itself is published manually: attach these files to a GitHub
@@ -55,6 +57,31 @@ cd cys-0.1.3-linux-x86_64
 `<prefix>/bin/cys`, installs the desktop entry and the 512×512 icon, and
 refreshes the desktop database when the tools are available. Saves are kept
 outside the prefix, so uninstalling does not delete worlds.
+
+The same command also writes `cys-<version>-linux-<arch>.zip` with the same
+contents for users who prefer a `.zip` archive.
+
+## Linux AppImage
+
+```sh
+./build/linux/build-appimage.sh
+```
+
+This builds the release binary, stages an `AppDir` with the binary, `assets/`,
+the desktop entry and the icon, then appends a squashfs image to the AppImage
+type-2 runtime. The result is a single executable
+`dist/CYS-<version>-<arch>.AppImage` that runs on most distributions without
+installation:
+
+```sh
+chmod +x CYS-0.1.3-x86_64.AppImage
+./CYS-0.1.3-x86_64.AppImage
+```
+
+The script downloads the runtime once into
+`${XDG_CACHE_HOME:-~/.cache}/cys/appimage`. The AppRun script points
+`CYS_ASSETS` at the bundled `usr/share/cys/assets`, so saves and settings still
+go to the user data directory, not inside the image.
 
 ## Debian package
 

@@ -31,6 +31,11 @@ TARBALL="$DIST/cys-$VERSION-linux-$ARCH.tar.gz"
 tar -czf "$TARBALL" -C "$DIST" "$(basename "$STAGE")"
 echo "Tarball: $TARBALL"
 
+ZIP="$DIST/cys-$VERSION-linux-$ARCH.zip"
+rm -f "$ZIP"
+(cd "$DIST" && zip -qr "$(basename "$ZIP")" "$(basename "$STAGE")")
+echo "Zip: $ZIP"
+
 DEB_TOOL=""
 if command -v cargo-deb >/dev/null 2>&1; then
     DEB_TOOL="$(command -v cargo-deb)"

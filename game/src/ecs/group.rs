@@ -199,12 +199,25 @@ impl EcsAdapter {
             let mut transforms = self.world.write_storage::<Transform>();
             let mut sprites = self.world.write_storage::<SpriteComponent>();
             let mut group_comps = self.world.write_storage::<GroupComponent>();
+            let mut lights = self.world.write_storage::<crate::ecs::components::PointLight>();
+            let mut rotations = self.world.write_storage::<crate::ecs::components::Rotation>();
+            let mut tags = self.world.write_storage::<ObjectTag>();
+            let mut foods = self.world.write_storage::<crate::ecs::components::FoodStorage>();
+            let mut fences = self.world.write_storage::<crate::ecs::components::FenceComponent>();
+            let mut shoppers =
+                self.world.write_storage::<crate::ecs::components::ShopperTag>();
 
             for entity in group.entities {
                 let _ = entities.delete(entity);
                 transforms.remove(entity);
                 sprites.remove(entity);
                 group_comps.remove(entity);
+                lights.remove(entity);
+                rotations.remove(entity);
+                tags.remove(entity);
+                foods.remove(entity);
+                fences.remove(entity);
+                shoppers.remove(entity);
             }
 
             self.world

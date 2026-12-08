@@ -209,6 +209,7 @@ impl GameScene {
                 }
             }
             ecs.update_fence_textures();
+            ecs.update_object_textures();
         } else {
             // Уровень ещё не открывался — строим с нуля из файла карты
             if level == -1 {

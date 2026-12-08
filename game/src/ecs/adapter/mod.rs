@@ -234,7 +234,16 @@ impl EcsAdapter {
     pub fn delete_entity(&self, entity: specs::Entity) {
         let _ = self.world.entities().delete(entity);
         self.world.write_storage::<Transform>().remove(entity);
-        self.world.write_storage::<SpriteComponent>().remove(entity);
+        self.world
+            .write_storage::<SpriteComponent>()
+            .remove(entity);
+        self.world.write_storage::<GroupComponent>().remove(entity);
+        self.world.write_storage::<Rotation>().remove(entity);
+        self.world.write_storage::<ObjectTag>().remove(entity);
+        self.world.write_storage::<FoodStorage>().remove(entity);
+        self.world.write_storage::<FenceComponent>().remove(entity);
+        self.world.write_storage::<PointLight>().remove(entity);
+        self.world.write_storage::<ShopperTag>().remove(entity);
     }
 
     // Удаляет пачку сущностей (используется для предпросмотра курсора).
@@ -439,29 +448,32 @@ impl EcsAdapter {
     // сбрасывает кэши, счётчики, карту и ресурсы до начального состояния.
     pub fn clear_world(&mut self) {
         use specs::Join;
-        let delete_entities: Vec<specs::Entity> = {
-            let entities = self.world.entities();
-            let transforms = self.world.read_storage::<Transform>();
-            let sprites = self.world.read_storage::<SpriteComponent>();
-            (&entities, &transforms, &sprites)
-                .join()
-                .map(|(e, _, _)| e)
-                .collect()
-        };
+        let delete_entities: Vec<specs::Entity> = self.world.entities().join().collect();
         {
             let mut transforms = self.world.write_storage::<Transform>();
             let mut sprites = self.world.write_storage::<SpriteComponent>();
             let mut group_comps = self.world.write_storage::<GroupComponent>();
             let mut lights = self.world.write_storage::<PointLight>();
+            let mut rotations = self.world.write_storage::<Rotation>();
+            let mut tags = self.world.write_storage::<ObjectTag>();
+            let mut foods = self.world.write_storage::<FoodStorage>();
+            let mut fences = self.world.write_storage::<FenceComponent>();
+            let mut shoppers = self.world.write_storage::<ShopperTag>();
             let entities = self.world.entities();
             for e in delete_entities {
                 transforms.remove(e);
                 sprites.remove(e);
                 group_comps.remove(e);
                 lights.remove(e);
+                rotations.remove(e);
+                tags.remove(e);
+                foods.remove(e);
+                fences.remove(e);
+                shoppers.remove(e);
                 let _ = entities.delete(e);
             }
         }
+        self.world.maintain();
         self.sprite_cache.clear();
         self.texture_cache.clear();
         self.fence_paths.clear();

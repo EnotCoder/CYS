@@ -3,7 +3,6 @@
 
 use crate::core::constants::*;
 use crate::scenes::scene_trait::Scene;
-use specs::WorldExt;
 use std::collections::HashMap;
 
 // ========================================================================
@@ -130,45 +129,14 @@ impl SceneManager {
         ));
     }
 
-    /// Полностью очищает мир ECS: удаляет все сущности с Transform и Sprite,
-    /// сбрасывает кэши, группы, курсор-превью и ID групп
+    /// Полностью очищает мир ECS и сбрасывает FPS-счётчик.
+    /// Делегирует очистку в EcsAdapter, чтобы сцены не расходились в логике.
     pub(crate) fn clear_ecs_world(&mut self) {
-        use specs::Join;
-        // Собираем всех сущностей, у которых есть и Transform, и Sprite
-        let delete_entities: Vec<specs::Entity> = {
-            let entities = self.ecs.world.entities();
-            let transforms = self.ecs.world.read_storage::<crate::Transform>();
-            let sprites = self.ecs.world.read_storage::<crate::SpriteComponent>();
-            (&entities, &transforms, &sprites)
-                .join()
-                .map(|(e, _, _)| e)
-                .collect()
-        };
-
-        {
-            let mut transforms = self.ecs.world.write_storage::<crate::Transform>();
-            let mut sprites = self.ecs.world.write_storage::<crate::SpriteComponent>();
-            let entities = self.ecs.world.entities();
-            for e in delete_entities {
-                transforms.remove(e);
-                sprites.remove(e);
-                let _ = entities.delete(e);
-            }
-        }
-
-        self.ecs.sprite_cache.clear();
-        self.ecs.cursor_preview.clear();
-        self.ecs.fixed_handles.clear();
-        self.ecs.next_group_id = 1;
-        self.ecs
-            .world
-            .write_resource::<crate::GroupInfoResource>()
-            .groups
-            .clear();
-
-        // Сбрасываем FPS-счётчик, т.к. мир сцен теперь пуст
+        self.ecs.clear_world();
         self.fps_entity = None;
         self.fps_sprite_key = None;
         self.last_fps = 0;
+        self.last_clear_count = self.ecs.clear_count;
+        self.last_top_offset = 0.0;
     }
 }

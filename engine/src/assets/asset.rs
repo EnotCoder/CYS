@@ -95,8 +95,13 @@ fn user_root() -> &'static Path {
 pub fn user_path(relative: &str) -> PathBuf {
     #[cfg(target_os = "android")]
     {
-        let _ = relative;
-        PathBuf::from("data")
+        if let Some(app) = ANDROID_APP.get() {
+            let base = app
+                .internal_data_path()
+                .unwrap_or_else(|| PathBuf::from("."));
+            return base.join(relative);
+        }
+        PathBuf::from(relative)
     }
     #[cfg(not(target_os = "android"))]
     {
@@ -250,21 +255,48 @@ pub fn list_dir(dir: &str) -> Vec<String> {
     #[cfg(target_os = "android")]
     {
         if let Some(app) = ANDROID_APP.get() {
+            let mut names = Vec::new();
             let effective_dir = if dir.starts_with("assets/") {
                 &dir[7..]
             } else {
                 dir
             };
-            let cdir = match CString::new(effective_dir) {
-                Ok(c) => c,
-                Err(_) => return Vec::new(),
-            };
-            if let Some(asset_dir) = app.asset_manager().open_dir(&cdir) {
-                return asset_dir
-                    .map(|cstr| cstr.to_string_lossy().into_owned())
-                    .collect();
+            if let Ok(cdir) = CString::new(effective_dir) {
+                if let Some(asset_dir) = app.asset_manager().open_dir(&cdir) {
+                    for cstr in asset_dir {
+                        let name = cstr.to_string_lossy().into_owned();
+                        if name != ".index" && !names.contains(&name) {
+                            names.push(name);
+                        }
+                    }
+                }
             }
-            return Vec::new();
+            // AAssetDir перечисляет только файлы, поэтому bundled-подкаталоги
+            // (моды/паки/шейдеры) берём из .index рядом с каталогом.
+            let index_path = format!("{}/.index", dir.trim_end_matches('/'));
+            if let Ok(text) = load_string(&index_path) {
+                for line in text.lines() {
+                    let name = line.trim();
+                    if !name.is_empty()
+                        && !name.starts_with('#')
+                        && name != ".index"
+                        && !names.contains(&name.to_string())
+                    {
+                        names.push(name.to_string());
+                    }
+                }
+            }
+            // Пользовательские копии в internal storage (как desktop user_path).
+            if let Ok(entries) = std::fs::read_dir(user_path(dir)) {
+                for entry in entries.flatten() {
+                    if let Ok(name) = entry.file_name().into_string() {
+                        if name != ".index" && !names.contains(&name) {
+                            names.push(name);
+                        }
+                    }
+                }
+            }
+            return names;
         }
         std::fs::read_dir(dir)
             .map(|entries| {

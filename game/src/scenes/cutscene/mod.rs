@@ -25,6 +25,15 @@ const SKIP_HINT: &str = "Any key to skip";
 const SKIP_HINT_FONT_PX: f32 = 14.0;
 const SKIP_HINT_COLOR: [u8; 3] = [186, 196, 214];
 const SKIP_HINT_DELAY: f32 = 0.45;
+// Минимальное время показа: на телефоне касание/свайп, которым закрыли
+// сплэш, не должно мгновенно проматывать кат-сцену.
+const SKIP_MIN_TIME: f32 = 0.35;
+
+/// Таймлайн можно двигать только после первого успешного кадра и при
+/// ненулевом размере окна: на Android surface и размер появляются с задержкой.
+fn timeline_ready(started: bool, window_size: (f32, f32)) -> bool {
+    started && window_size.0 > 0.0 && window_size.1 > 0.0
+}
 
 pub struct IntroScene {
     clock: IntroClock,
@@ -34,6 +43,9 @@ pub struct IntroScene {
     dt: f32,
     total_time: f32,
     skip_ready: bool,
+    // Первый кадр реально отрисован. На Android окно/поверхность появляются
+    // не мгновенно; до этого таймлайн не должен уходить вперёд.
+    started: bool,
 }
 
 impl IntroScene {
@@ -46,6 +58,7 @@ impl IntroScene {
             dt: 0.0,
             total_time: 0.0,
             skip_ready: false,
+            started: false,
         }
     }
 
@@ -111,7 +124,7 @@ impl Scene for IntroScene {
         &mut self,
         _ecs: &mut crate::EcsAdapter,
         input: &dyn crate::input::platform::InputSource,
-        _window_size: (f32, f32),
+        window_size: (f32, f32),
         _text_renderer: &mut crate::ui::text_renderer::TextRenderer,
         _device: &wgpu::Device,
         _queue: &wgpu::Queue,
@@ -123,6 +136,14 @@ impl Scene for IntroScene {
         .clamp(0.0, MAX_FRAME_DT as f32);
         self.last_frame = Some(Instant::now());
         self.dt = dt;
+
+        // Ждём первый успешно отрисованный кадр и валидный размер окна.
+        // Иначе на части устройств таймлайн успевает закончиться, пока
+        // surface ещё не готов, и пользователь видит сразу меню.
+        if !timeline_ready(self.started, window_size) {
+            return SceneAction::None;
+        }
+
         self.total_time += dt;
         self.clock.update(dt);
 
@@ -130,12 +151,12 @@ impl Scene for IntroScene {
             self.play_swish_if_needed(stage);
         }
 
-        if input.any_pressed() {
+        if self.total_time >= SKIP_MIN_TIME && input.any_pressed() {
             if self.skip_ready {
                 return self.skip();
             }
             self.skip_ready = true;
-        } else {
+        } else if self.total_time >= SKIP_MIN_TIME {
             self.skip_ready = true;
         }
 
@@ -218,7 +239,7 @@ impl Scene for IntroScene {
             camera,
             wrap,
         );
-        renderer.render_frame(
+        let rendered = renderer.render_frame(
             surface,
             &wgpu_app.device,
             &wgpu_app.queue,
@@ -227,6 +248,23 @@ impl Scene for IntroScene {
             self.total_time,
             1.0,
             self.total_time >= SKIP_HINT_DELAY,
-        )
+        );
+        if rendered {
+            self.started = true;
+        }
+        rendered
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn intro_waits_for_the_first_frame_and_a_valid_window() {
+        assert!(!timeline_ready(false, (1280.0, 720.0)));
+        assert!(!timeline_ready(true, (0.0, 720.0)));
+        assert!(!timeline_ready(true, (1280.0, 0.0)));
+        assert!(timeline_ready(true, (1280.0, 720.0)));
     }
 }

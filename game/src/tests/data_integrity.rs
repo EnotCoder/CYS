@@ -19,14 +19,94 @@ fn render_layers_are_strictly_ordered() {
     assert!(Z_DECOR < Z_NPC);
     assert!(Z_NPC < Z_WEATHER);
     assert!(Z_WEATHER < Z_CURSOR);
-    assert!(Z_CURSOR < Z_UI);
+    assert!(Z_CURSOR < Z_UI_BACKDROP);
+    assert!(Z_UI_BACKDROP < Z_UI);
     assert!(Z_UI < Z_UI_HOTBAR);
     assert!(Z_UI_HOTBAR < Z_UI_HOTBAR_CURSOR);
-    assert!(Z_UI_HOTBAR_CURSOR < Z_UI_TEXT);
+    assert!(Z_UI_HOTBAR_CURSOR < Z_UI_PANEL);
+    assert!(Z_UI_PANEL < Z_UI_CONTROL);
+    assert!(Z_UI_CONTROL < Z_UI_TEXT);
     assert!(Z_UI_TEXT < Z_UI_TOOLTIP_BG);
     assert!(Z_UI_TOOLTIP_BG < Z_UI_TOOLTIP_TEXT);
     // Дверь рисуется на слое декора — под покупателями.
     assert_eq!(Z_DOOR, Z_DECOR);
+}
+
+#[test]
+fn ui_panel_stays_below_controls_after_entity_reuse() {
+    use crate::ecs::factory::create_sprite;
+
+    let mut ecs = crate::tests::helpers::new_ecs();
+    let panel = create_sprite(
+        &mut ecs.world,
+        0.0,
+        0.0,
+        Z_UI_PANEL,
+        "panel",
+        [0, 0],
+        [1, 1],
+        1.0,
+        1.0,
+    );
+    let button = create_sprite(
+        &mut ecs.world,
+        1.0,
+        0.0,
+        Z_UI_CONTROL,
+        "button",
+        [0, 0],
+        [1, 1],
+        1.0,
+        1.0,
+    );
+
+    // Закрытие и повторное открытие окна освобождает индексы сущностей.
+    // Создаём кнопку раньше панели, чтобы при LIFO-переиспользовании панель
+    // оказалась «новее» и при равном z нарисовалась бы поверх кнопки.
+    ecs.delete_entity(panel);
+    ecs.delete_entity(button);
+    let _ = create_sprite(
+        &mut ecs.world,
+        1.0,
+        0.0,
+        Z_UI_CONTROL,
+        "button",
+        [0, 0],
+        [1, 1],
+        1.0,
+        1.0,
+    );
+    let _ = create_sprite(
+        &mut ecs.world,
+        0.0,
+        0.0,
+        Z_UI_PANEL,
+        "panel",
+        [0, 0],
+        [1, 1],
+        1.0,
+        1.0,
+    );
+
+    let (_, _, _, _, _, _, _, mut ui) = ecs.get_sprites_by_layer(None);
+    ui.sort_by(|a, b| {
+        a.position[2]
+            .partial_cmp(&b.position[2])
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+
+    let panel_pos = ui
+        .iter()
+        .position(|data| data.texture_path.as_ref() == "panel")
+        .expect("панель потерялась");
+    let button_pos = ui
+        .iter()
+        .position(|data| data.texture_path.as_ref() == "button")
+        .expect("кнопка потерялась");
+    assert!(
+        panel_pos < button_pos,
+        "панель должна рисоваться под кнопкой"
+    );
 }
 
 #[test]

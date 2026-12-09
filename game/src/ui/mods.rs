@@ -488,6 +488,7 @@ impl Mods {
             device,
             queue,
         );
+        ecs.update_transform_z(entity, Z_UI_CONTROL);
         ecs.update_sprite_alpha(entity, 0.95);
         self.thumb = Some(entity);
     }
@@ -507,6 +508,7 @@ impl Mods {
                 device,
                 queue,
             );
+            ecs.update_transform_z(track, Z_UI_CONTROL);
             ecs.update_sprite_alpha(track, 0.45);
             self.track = Some(track);
         }

@@ -203,6 +203,7 @@ impl MenuScene {
                     device,
                     queue,
                 );
+                ecs.update_transform_z(bg, Z_UI_BACKDROP);
                 self.splash_bg = Some(bg);
                 // Логотип пользователя (иконка приложения)
                 let logo = ecs.add_ui_sized(
@@ -246,6 +247,7 @@ impl MenuScene {
                     queue,
                 );
                 ecs.update_sprite_alpha(overlay, 0.6);
+                ecs.update_transform_z(overlay, Z_UI_BACKDROP);
                 {
                     let saved = crate::save::SETTINGS.lock().unwrap().clone();
                     self.settings_ui.apply_saved(&saved);
@@ -266,6 +268,7 @@ impl MenuScene {
                     queue,
                 );
                 ecs.update_sprite_alpha(overlay, 0.6);
+                ecs.update_transform_z(overlay, Z_UI_BACKDROP);
                 self.mods_ui.open(ecs, text_renderer, device, queue);
             }
             MenuState::Worlds => {
@@ -283,6 +286,7 @@ impl MenuScene {
                     queue,
                 );
                 ecs.update_sprite_alpha(overlay, 0.6);
+                ecs.update_transform_z(overlay, Z_UI_BACKDROP);
                 self.build_worlds(ecs, text_renderer, device, queue);
             }
             MenuState::Naming => {
@@ -299,6 +303,7 @@ impl MenuScene {
                     queue,
                 );
                 ecs.update_sprite_alpha(overlay, 0.6);
+                ecs.update_transform_z(overlay, Z_UI_BACKDROP);
                 self.build_naming(ecs, text_renderer, device, queue);
             }
             MenuState::ConfirmDelete(_) => {
@@ -314,6 +319,7 @@ impl MenuScene {
                     queue,
                 );
                 ecs.update_sprite_alpha(overlay, 0.6);
+                ecs.update_transform_z(overlay, Z_UI_BACKDROP);
                 self.build_worlds(ecs, text_renderer, device, queue);
                 self.build_delete_confirm(ecs, text_renderer, device, queue);
             }
@@ -551,6 +557,7 @@ impl MenuScene {
                 device,
                 queue,
             );
+            ecs.update_transform_z(di, Z_UI_CONTROL);
             self.world_entries.push(WorldEntry {
                 id: w.id,
                 bg: pb,

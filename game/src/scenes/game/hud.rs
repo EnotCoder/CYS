@@ -172,6 +172,7 @@ impl GameHud {
             device,
             queue,
         );
+        ecs.update_transform_z(panel, Z_UI_PANEL);
         ecs.update_sprite_alpha(panel, 0.5);
         self.info_panel = Some(panel);
     }

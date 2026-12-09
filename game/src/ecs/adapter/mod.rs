@@ -326,7 +326,7 @@ impl EcsAdapter {
                 }
                 let prefix = if transform.position[2] == Z_MAP {
                     "map"
-                } else if transform.position[2] < Z_UI {
+                } else if transform.position[2] < Z_UI_BACKDROP {
                     "transparent"
                 } else {
                     "ui"

@@ -64,6 +64,7 @@ pub fn create_panel(
     destroy_panel(ecs, panel);
     let tex = panel.texture.unwrap_or("assets/tex/dev_tools/black.png");
     let ent = ecs.add_ui_sized(panel.x, panel.y, panel.w, panel.h, tex, device, queue);
+    ecs.update_transform_z(ent, Z_UI_PANEL);
     ecs.update_sprite_alpha(ent, panel.alpha);
     panel.entity = Some(ent);
 }
@@ -90,6 +91,7 @@ pub fn create_button(
     destroy_button(ecs, btn);
     let tex = btn.texture.unwrap_or(TEX_BUTTON);
     let bg = ecs.add_ui_sized(btn.x, btn.y, btn.w, btn.h, tex, device, queue);
+    ecs.update_transform_z(bg, Z_UI_CONTROL);
     ecs.update_sprite_scale(bg, btn.hover_scale);
     btn.bg = Some(bg);
     if !btn.label.is_empty() {
@@ -182,6 +184,7 @@ pub fn create_checkbox(
         device,
         queue,
     );
+    ecs.update_transform_z(box_ent, Z_UI_CONTROL);
     ecs.update_sprite_scale(box_ent, checkbox.hover_scale);
     let box_key = crate::core::util::sprite_cache_key("ui", tex, [0, 0], [1, 1], 1.0);
     checkbox.box_entity = Some(box_ent);
@@ -339,6 +342,7 @@ pub fn create_slider(
         device,
         queue,
     );
+    ecs.update_transform_z(track, Z_UI_CONTROL);
     slider.track = Some(track);
 
     let thumb_x = slider_thumb_x(slider);
@@ -351,6 +355,7 @@ pub fn create_slider(
         device,
         queue,
     );
+    ecs.update_transform_z(thumb, Z_UI_CONTROL);
     ecs.update_sprite_scale(thumb, slider.hover_scale);
     slider.thumb = Some(thumb);
 
@@ -444,6 +449,7 @@ pub fn update_slider_thumb(
         device,
         queue,
     );
+    ecs.update_transform_z(thumb, Z_UI_CONTROL);
     ecs.update_sprite_scale(thumb, slider.hover_scale);
     slider.thumb = Some(thumb);
 }

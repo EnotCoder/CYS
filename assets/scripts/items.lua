@@ -474,7 +474,7 @@ ITEMS = {
         icon = "assets/tex/ui/icon_slots/icon_slots_object/new_year/ny_carpet.png",
         icon_width = 1.0, icon_height = 1.0,
         price = 10,
-        frame = {0, 0}, atlas = {2, 2},
+        frame = {1, 0}, atlas = {2, 2},
         animated = false, frames = {},
     },
     {
@@ -486,7 +486,7 @@ ITEMS = {
         icon = "assets/tex/ui/icon_slots/icon_slots_object/new_year/snow_carpet.png",
         icon_width = 1.0, icon_height = 1.0,
         price = 10,
-        frame = {1, 0}, atlas = {2, 2},
+        frame = {0, 0}, atlas = {2, 2},
         animated = false, frames = {},
     },
     {

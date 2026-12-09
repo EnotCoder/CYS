@@ -100,6 +100,7 @@ impl Weather {
             device,
             queue,
         );
+        ecs.update_transform_z(ent, Z_UI_PANEL);
         ecs.update_sprite_alpha(ent, self.panel.alpha);
         self.panel.entity = Some(ent);
 
@@ -115,6 +116,7 @@ impl Weather {
                 device,
                 queue,
             );
+            ecs.update_transform_z(icon, Z_UI_CONTROL);
             let alpha = if seasons[i] == self.selected {
                 1.0
             } else {

@@ -133,6 +133,7 @@ fn build_rows(
             let x = COL_ICON_X[col];
             let icon_ent =
                 ecs.add_ui_sized(x, y, ROW_ICON_SIZE, ROW_ICON_SIZE, icon, device, queue);
+            ecs.update_transform_z(icon_ent, Z_UI_CONTROL);
             let text = if *owned {
                 "— Owned".to_string()
             } else {
@@ -208,6 +209,7 @@ fn update_thumb(
         device,
         queue,
     );
+    ecs.update_transform_z(ent, Z_UI_CONTROL);
     ecs.update_sprite_alpha(ent, 0.6);
     *thumb = Some(ent);
 }
@@ -391,6 +393,7 @@ impl Shop {
             device,
             queue,
         );
+        ecs.update_transform_z(ent, Z_UI_PANEL);
         ecs.update_sprite_alpha(ent, self.panel.alpha);
         self.panel.entity = Some(ent);
 
@@ -404,6 +407,7 @@ impl Shop {
                 device,
                 queue,
             );
+            ecs.update_transform_z(t, Z_UI_CONTROL);
             ecs.update_sprite_alpha(t, 0.3);
             self.track = Some(t);
             let h = thumb_height(items.len());
@@ -416,6 +420,7 @@ impl Shop {
                 device,
                 queue,
             );
+            ecs.update_transform_z(th, Z_UI_CONTROL);
             ecs.update_sprite_alpha(th, 0.6);
             self.thumb = Some(th);
         }

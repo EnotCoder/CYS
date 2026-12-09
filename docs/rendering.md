@@ -89,7 +89,9 @@ Lower `z` draws first. Values live in `engine/src/gfx/constants.rs`:
 ```
 Z_MAP=0.0 → Z_CARPET=1.0 → Z_LIGHT=1.2 → Z_DECOR=1.5 (Z_DOOR)
 → Z_NPC=1.8 → Z_WEATHER=1.9 → Z_CURSOR=2.0
-→ Z_UI=3.0 → Z_UI_TEXT=3.005 → tooltips → dialogs
+→ Z_UI_BACKDROP=2.99 → Z_UI=3.0 → Z_UI_HOTBAR=3.002
+→ Z_UI_HOTBAR_CURSOR=3.003 → Z_UI_PANEL=3.004
+→ Z_UI_CONTROL=3.0045 → Z_UI_TEXT=3.005 → tooltips → dialogs
 ```
 
 The door lives at `Z_DECOR` (not `Z_MAP`) because its open texture is
@@ -99,8 +101,18 @@ It is one fixed sprite with a `path@2x2` footprint, not four atlas tiles.
 Placement/removal particles share `Z_WEATHER` with snow and rain: they are the
 same kind of short-lived sprite, so they need no new layer or pipeline.
 
-UI sub-layers: `Z_UI_HOTBAR` 3.002, `Z_UI_HOTBAR_CURSOR` 3.003, `Z_UI_TEXT` 3.005, tooltip background 3.01 / text 3.02, dialog
-dim 3.03 / panel 3.035 / text 3.04.
+UI sub-layers: backdrops `Z_UI_BACKDROP` 2.99, base UI `Z_UI` 3.0,
+`Z_UI_HOTBAR` 3.002, `Z_UI_HOTBAR_CURSOR` 3.003, window backgrounds
+`Z_UI_PANEL` 3.004, controls inside windows `Z_UI_CONTROL` 3.0045,
+`Z_UI_TEXT` 3.005, tooltip background 3.01 / text 3.02, dialog dim 3.03 /
+panel 3.035 / text 3.04.
+
+Window panels sit above base UI so the inventory and hotbar cannot bleed
+through a modal, but below `Z_UI_CONTROL` so their own buttons always draw on
+top. This matters because UI is drawn in ascending `z` with a stable sort, so
+equal values keep ECS entity order; specs reuses freed entity indices, and
+after a window is reopened its panel could otherwise end up drawn over its own
+buttons.
 
 ## Batching and the sprite cache
 

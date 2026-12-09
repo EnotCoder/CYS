@@ -40,7 +40,9 @@ All asset paths start with `assets/`:
 ## Rendering layers (z-order)
 
 `Z_MAP=0.0 → Z_CARPET=1.0 → Z_LIGHT=1.2 → Z_DECOR=1.5 (Z_DOOR)
-→ Z_NPC=1.8 → Z_WEATHER=1.9 → Z_CURSOR=2.0 → Z_UI=3.0`
+→ Z_NPC=1.8 → Z_WEATHER=1.9 → Z_CURSOR=2.0 → Z_UI_BACKDROP=2.99
+→ Z_UI=3.0 → Z_UI_HOTBAR=3.002 → Z_UI_HOTBAR_CURSOR=3.003
+→ Z_UI_PANEL=3.004 → Z_UI_CONTROL=3.0045`
 (UI text 3.005, tooltips 3.01/3.02, dialogs 3.03/3.035/3.04)
 
 ## Documentation

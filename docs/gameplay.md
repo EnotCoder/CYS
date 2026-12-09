@@ -161,8 +161,11 @@ returning to the shop restores them.
 On the first launch, the logo splash is followed by a short intro cutscene:
 darkness, procedural stars, then three quick zooms to the solar system, a
 continent and the shop, with `swish.ogg` on each jump. Any click or key skips
-it; the skip press is consumed and cannot activate a menu button. Returning
-from the game to the menu never replays the splash or the intro.
+it; the skip press is consumed and cannot activate a menu button. The timeline
+starts only after the first frame is actually rendered, and skips are ignored
+for the first 0.35 s, so a slow mobile surface or the tap that dismissed the
+splash cannot swallow the cutscene. Returning from the game to the menu never
+replays the splash or the intro.
 
 After the cutscene the main menu shows the game logo and four buttons:
 **Play** (world selection), **Settings**, **Mods** and **Quit**. The logo and

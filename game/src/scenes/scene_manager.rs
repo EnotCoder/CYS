@@ -116,7 +116,7 @@ impl SceneManager {
             queue,
             &fps_text,
             64.0,
-            7.2,
+            HUD_PANEL_X,
             4.0 + top_dy,
             1.0,
             4.0,

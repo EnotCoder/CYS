@@ -12,6 +12,7 @@ pub enum SceneAction {
     Quit,
     VsyncToggle(bool),
     ShaderChanged,
+    ToggleConsole,
     None,
 }
 

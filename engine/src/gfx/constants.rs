@@ -71,9 +71,9 @@ pub const SHADER_SCALE: f32 = 0.223;
 // === Опорные габариты UI (мировые единицы от центра экрана) ===
 // По ним ui_fit_scale() подбирает масштаб так, чтобы интерфейс целиком —
 // и по ширине, и по высоте — помещался на экране при любом соотношении
-// сторон. Игра: кнопка настроек и слоты слева (-7.9), HUD и иконки режимов
-// справа (+8.2), HUD сверху (+4.35), хотбар снизу (-4.5).
-pub const GAME_UI_HALF_W: f32 = 8.2;
+// сторон. Игра: кнопка консоли и слоты слева (-8.9), HUD и иконки режимов
+// справа (+8.6), HUD сверху (+4.35), хотбар снизу (-4.5).
+pub const GAME_UI_HALF_W: f32 = 9.0;
 pub const GAME_UI_HALF_H: f32 = 4.5;
 // Меню: заголовки/логотип сверху (+4.3), кнопки и «Назад» снизу (-3.6).
 pub const MENU_UI_HALF_W: f32 = 3.6;
@@ -151,7 +151,7 @@ pub const SLOT_BAR_X: f32 = -7.4;
 pub const HOTBAR_BOTTOM: f32 = SLOT_BAR_Y - TILE_HALF;
 // Начало хотбара: кнопка настроек занимает позицию перед 1-м слотом
 pub const HOTBAR_X: f32 = SLOT_BAR_X + 1.0;
-pub const ICON_MODE_X: f32 = 6.6;
+pub const ICON_MODE_X: f32 = 7.0;
 pub const INV_BTN_X: f32 = HOTBAR_X + SLOT_COUNT as f32;
 pub const TEX_INV_BUTTON: &str = "assets/tex/ui/icon_slots/inv.png";
 
@@ -355,6 +355,11 @@ pub const SETTINGS_BTN_X: f32 = SLOT_BAR_X;
 pub const SETTINGS_BTN_Y: f32 = SLOT_BAR_Y;
 pub const TEX_SETTINGS: &str = "assets/tex/ui/settings.png";
 
+// === Кнопка консоли в игре — левее кнопки настроек ===
+pub const CONSOLE_BTN_X: f32 = SLOT_BAR_X - 1.0;
+pub const CONSOLE_BTN_Y: f32 = SLOT_BAR_Y;
+pub const TEX_CONSOLE_BTN: &str = "assets/tex/ui/console.png";
+
 // === Текстуры иконки режима ===
 pub const MODE_ICON_TEX: [&str; MODE_COUNT] = [
     "assets/tex/ui/mode/standart_mode.png",
@@ -420,15 +425,15 @@ pub const FONT_SIZE_BTN: f32 = 48.0;
 pub const FONT_SIZE_LOGO: f32 = 128.0;
 
 // === HUD счётчики в основной игре (мировые координаты UI, центр=(0,0)) ===
-pub const HUD_PANEL_X: f32 = 7.6;
+pub const HUD_PANEL_X: f32 = 8.0;
 pub const HUD_PANEL_Y: f32 = 3.25;
 pub const HUD_PANEL_W: f32 = 1.2;
 pub const HUD_PANEL_H: f32 = 2.2;
-pub const HUD_FOOD_X: f32 = 7.6;
+pub const HUD_FOOD_X: f32 = 8.0;
 pub const HUD_FOOD_Y: f32 = 3.5;
-pub const HUD_MONEY_X: f32 = 7.6;
+pub const HUD_MONEY_X: f32 = 8.0;
 pub const HUD_MONEY_Y: f32 = 3.0;
-pub const HUD_TIME_X: f32 = 7.6;
+pub const HUD_TIME_X: f32 = 8.0;
 pub const HUD_TIME_Y: f32 = 2.5;
 // Верхняя кромка HUD-панели: по ней верхняя группа UI прижимается к краю
 // экрана (см. ui_top_offset).

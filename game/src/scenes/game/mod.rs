@@ -110,6 +110,7 @@ pub struct GameScene {
     world_id: Option<u32>,
     // Сущность кнопки настроек (иконка gear) в углу экрана
     settings_entity: Option<specs::Entity>,
+    console_entity: Option<specs::Entity>,
     bankrupt_bg: Option<specs::Entity>,
     bankrupt_title: Option<specs::Entity>,
     bankrupt_hint: Option<specs::Entity>,
@@ -187,6 +188,7 @@ impl GameScene {
             bankrupt: false,
             world_id: None,
             settings_entity: None,
+            console_entity: None,
             bankrupt_bg: None,
             bankrupt_title: None,
             bankrupt_hint: None,
@@ -273,6 +275,8 @@ impl GameScene {
         // Кнопка настроек (иконка gear) в левом нижнем углу, перед хотбаром
         let settings_entity = ecs.add_ui(SETTINGS_BTN_X, SETTINGS_BTN_Y + dy, TEX_SETTINGS);
         self.settings_entity = Some(settings_entity);
+        let console_entity = ecs.add_ui(CONSOLE_BTN_X, CONSOLE_BTN_Y + dy, TEX_CONSOLE_BTN);
+        self.console_entity = Some(console_entity);
 
         // Иконки всех слотов хотбара (сдвинуты на 1: кнопка настроек перед 1-м слотом)
         for (i, slot) in self.slots.iter().enumerate() {
@@ -300,6 +304,9 @@ impl GameScene {
         let dy = self.bottom_dy;
         if let Some(e) = self.settings_entity {
             ecs.update_transform_position(e, SETTINGS_BTN_X, SETTINGS_BTN_Y + dy);
+        }
+        if let Some(e) = self.console_entity {
+            ecs.update_transform_position(e, CONSOLE_BTN_X, CONSOLE_BTN_Y + dy);
         }
         for (i, e) in self.slot_entities.iter().enumerate() {
             ecs.update_transform_position(*e, HOTBAR_X + i as f32, SLOT_BAR_Y + dy);
@@ -569,6 +576,7 @@ impl Scene for GameScene {
         self.active_entity = None;
         self.inv_entity = None;
         self.settings_entity = None;
+        self.console_entity = None;
         self.settings = crate::ui::settings::Settings::new();
         self.mods = crate::ui::mods::Mods::new();
         // Применяем сохранённые настройки (VSync, зум, звук) к панели настроек.
@@ -890,6 +898,13 @@ impl Scene for GameScene {
                     }
                     crate::audio::play("click");
                     return SceneAction::None;
+                }
+                if input.mouse_pressed(winit::event::MouseButton::Left)
+                    && (wx - CONSOLE_BTN_X).abs() < TILE_HALF
+                    && (wy - (CONSOLE_BTN_Y + self.bottom_dy)).abs() < TILE_HALF
+                {
+                    crate::audio::play("click");
+                    return SceneAction::ToggleConsole;
                 }
             }
         }

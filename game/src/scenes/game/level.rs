@@ -271,6 +271,8 @@ impl GameScene {
         self.weather_entity = Some(weather_entity);
         let settings_entity = ecs.add_ui(SETTINGS_BTN_X, SETTINGS_BTN_Y + dy, TEX_SETTINGS);
         self.settings_entity = Some(settings_entity);
+        let console_entity = ecs.add_ui(CONSOLE_BTN_X, CONSOLE_BTN_Y + dy, TEX_CONSOLE_BTN);
+        self.console_entity = Some(console_entity);
         self.cursor_entity = Some(ecs.add_cursor(0.0, 0.0, CURSOR_TEX[self.mode as usize]));
 
         self.hud.create_info_panel(ecs, device, queue);

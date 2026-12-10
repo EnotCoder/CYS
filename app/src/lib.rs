@@ -153,6 +153,11 @@ impl App {
                     self.console.on_world_cleared();
                 }
             }
+            SceneAction::ToggleConsole => {
+                if self.scene_manager.current == "game" {
+                    self.console.toggle(&mut self.scene_manager.ecs);
+                }
+            }
             SceneAction::Quit => {
                 if let Some(scene) = self
                     .scene_manager

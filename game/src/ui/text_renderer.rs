@@ -84,27 +84,16 @@ impl TextRenderer {
             let scale = PxScale::from(px_size);
             let scaled_font = self.font.as_scaled(scale);
 
-            // Проходим по глифам, чтобы вычислить ширину и высоту будущего изображения.
+            // Проходим по глифам, чтобы вычислить ширину будущего изображения.
             let mut total_w = 0u32;
-            let mut min_px_top = 0.0f32;
-            let mut max_px_bot = 0.0f32;
-
             for c in text.chars() {
                 let gid = scaled_font.glyph_id(c);
                 total_w += scaled_font.h_advance(gid).ceil() as u32;
-
-                let mut glyph = scaled_font.scaled_glyph(c);
-                glyph.position = Point { x: 0.0, y: 0.0 };
-                if let Some(outlined) = scaled_font.outline_glyph(glyph) {
-                    let b = outlined.px_bounds();
-                    if b.min.y < min_px_top {
-                        min_px_top = b.min.y;
-                    }
-                    if b.max.y > max_px_bot {
-                        max_px_bot = b.max.y;
-                    }
-                }
             }
+            let ascent = scaled_font.ascent();
+            let descent = scaled_font.descent();
+            let min_px_top = -ascent;
+            let max_px_bot = -descent;
 
             // width растёт на обводку с двух сторон; высота — от базовой линии до низа.
             let ol = outline.ceil() as u32;

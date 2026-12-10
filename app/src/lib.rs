@@ -50,6 +50,7 @@ struct App {
     quit_requested: bool,
     // Последнее применённое состояние IME (чтобы не дёргать окно каждый кадр)
     ime_active: bool,
+    console: cys_game::ui::console::Console,
 }
 
 impl App {
@@ -84,6 +85,7 @@ impl App {
             frame_profiler: cys_engine::profiler::FrameProfiler::new(),
             quit_requested: false,
             ime_active: false,
+            console: cys_game::ui::console::Console::new(),
         }
     }
 
@@ -111,19 +113,30 @@ impl App {
             let Some(ref wgpu_app) = self.wgpu_app else {
                 return;
             };
-            let scene = self
-                .scene_manager
-                .scenes
-                .get_mut(&self.scene_manager.current)
-                .unwrap();
-            scene.update(
-                &mut self.scene_manager.ecs,
-                &*self.input,
-                window_size,
-                &mut self.text_renderer,
-                &wgpu_app.device,
-                &wgpu_app.queue,
-            )
+            if self.console.open {
+                self.console.handle_text();
+                self.console.sync(
+                    &mut self.scene_manager.ecs,
+                    &mut self.text_renderer,
+                    &wgpu_app.device,
+                    &wgpu_app.queue,
+                );
+                SceneAction::None
+            } else {
+                let scene = self
+                    .scene_manager
+                    .scenes
+                    .get_mut(&self.scene_manager.current)
+                    .unwrap();
+                scene.update(
+                    &mut self.scene_manager.ecs,
+                    &*self.input,
+                    window_size,
+                    &mut self.text_renderer,
+                    &wgpu_app.device,
+                    &wgpu_app.queue,
+                )
+            }
         };
         self.frame_profiler.record(StageId::Update, update_start);
 
@@ -132,6 +145,7 @@ impl App {
             SceneAction::Switch(name) => {
                 // Запрос на смену сцены (например, из меню в игру)
                 self.scene_manager.switch_to(&name, &mut self.text_renderer);
+                self.console.on_world_cleared();
             }
             SceneAction::Quit => {
                 if let Some(scene) = self
@@ -393,6 +407,48 @@ impl ApplicationHandler for App {
         _window_id: WindowId,
         event: WindowEvent,
     ) {
+        #[cfg(not(target_os = "android"))]
+        if matches!(
+            &event,
+            WindowEvent::KeyboardInput {
+                event: KeyEvent {
+                    state: ElementState::Pressed,
+                    physical_key: PhysicalKey::Code(KeyCode::Backquote),
+                    repeat: false,
+                    ..
+                },
+                ..
+            }
+        ) {
+            let text_input_active = cys_engine::text::text_input::TEXT_INPUT.is_active();
+            if self.console.open {
+                self.console
+                    .toggle(&mut self.scene_manager.ecs);
+            } else if !text_input_active {
+                self.console.toggle(&mut self.scene_manager.ecs);
+            }
+            return;
+        }
+
+        #[cfg(not(target_os = "android"))]
+        if self.console.open
+            && matches!(
+                &event,
+                WindowEvent::KeyboardInput {
+                    event: KeyEvent {
+                        state: ElementState::Pressed,
+                        physical_key: PhysicalKey::Code(KeyCode::Escape),
+                        repeat: false,
+                        ..
+                    },
+                    ..
+                }
+            )
+        {
+            self.console.close(&mut self.scene_manager.ecs);
+            return;
+        }
+
         #[cfg(not(target_os = "android"))]
         if matches!(
             &event,

@@ -126,6 +126,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 
 - `game/src/ui/mod.rs` — gameplay UI module root.
 - `game/src/ui/anim.rs` — UI animations.
+- `game/src/ui/console.rs` — developer console overlay.
 - `game/src/ui/inventory.rs` — inventory.
 - `game/src/ui/mods.rs` — mods window.
 - `game/src/ui/settings.rs` — settings.

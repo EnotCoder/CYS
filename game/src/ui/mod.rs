@@ -11,6 +11,7 @@
 pub use cys_engine::ui::{components, fps, text_input};
 
 pub mod anim;
+pub mod console;
 pub mod inventory;
 pub mod mods;
 pub mod settings;

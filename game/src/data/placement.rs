@@ -99,6 +99,11 @@ pub fn attach_point_light(ecs: &EcsAdapter, entity: specs::Entity, name: &str) {
             intensity: 1.4,
             radius: 7.0,
         },
+        "garland" => PointLight {
+            color: [1.0, 0.9, 0.6],
+            intensity: 0.8,
+            radius: 3.0,
+        },
         _ => return,
     };
     ecs.world
@@ -496,13 +501,7 @@ pub fn add(ecs: &mut EcsAdapter, slots: &mut Vec<Slot>, act_slot: i32, gx: i32, 
                 )
                 .ok();
         }
-        if is_light_name(active_slot.name)
-            || active_slot.name == "street_ice_cream"
-            || active_slot.name == "arcade_machine"
-            || active_slot.name == "candies"
-        {
-            attach_point_light(ecs, first, active_slot.name);
-        }
+        attach_point_light(ecs, first, active_slot.name);
     }
     crate::scripts::mods::emit(
         crate::scripts::mods::EVENT_OBJECT_PLACED,

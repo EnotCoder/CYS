@@ -66,6 +66,40 @@ fn bundled_mods_are_discovered() {
 }
 
 #[test]
+fn all_bundled_mods_load_without_errors() {
+    let _guard = MODS_LOCK.lock().unwrap();
+    let bundled = [
+        "double_money",
+        "big_shop",
+        "happy_hour",
+        "swift_shoppers",
+        "budget_store",
+        "long_day",
+        "neon_box",
+    ];
+    let available = crate::scripts::mods::rescan();
+    for id in bundled {
+        assert!(
+            available.iter().any(|m| m.id == id),
+            "{id} must be discoverable"
+        );
+    }
+    crate::scripts::mods::set_enabled(bundled.iter().map(|id| id.to_string()).collect());
+    let errors = crate::scripts::mods::errors();
+    assert!(errors.is_empty(), "bundled mods must load cleanly: {errors:?}");
+    let loaded = crate::scripts::mods::loaded_ids();
+    for id in bundled {
+        assert!(loaded.iter().any(|loaded| loaded == id), "{id} must load");
+    }
+    let items = crate::scripts::items::load().expect("items.lua must load");
+    assert!(
+        items.iter().any(|item| item.name == "neon_box"),
+        "neon_box must be added to the catalogue"
+    );
+    cleanup();
+}
+
+#[test]
 fn mod_paths_stay_inside_the_mod_folder() {
     let base = crate::scripts::mods::mod_root("neon");
     let join = crate::core::texture_pack::safe_join;

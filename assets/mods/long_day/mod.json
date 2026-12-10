@@ -1,0 +1,10 @@
+{
+  "author": "CYS",
+  "description": "A longer day and night cycle with logged phase changes",
+  "entry": "main.lua",
+  "game_version": "0.1.3",
+  "load_after": [],
+  "name": "Long Day",
+  "use": false,
+  "version": "1.0.0"
+}

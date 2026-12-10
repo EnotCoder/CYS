@@ -25,7 +25,8 @@ fn render_layers_are_strictly_ordered() {
     assert!(Z_UI_HOTBAR < Z_UI_HOTBAR_CURSOR);
     assert!(Z_UI_HOTBAR_CURSOR < Z_UI_PANEL);
     assert!(Z_UI_PANEL < Z_UI_CONTROL);
-    assert!(Z_UI_CONTROL < Z_UI_TEXT);
+    assert!(Z_UI_CONTROL < Z_UI_SCROLL_THUMB);
+    assert!(Z_UI_SCROLL_THUMB < Z_UI_TEXT);
     assert!(Z_UI_TEXT < Z_UI_TOOLTIP_BG);
     assert!(Z_UI_TOOLTIP_BG < Z_UI_TOOLTIP_TEXT);
     // Дверь рисуется на слое декора — под покупателями.

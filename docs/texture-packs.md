@@ -14,6 +14,12 @@ checkout), so custom packs can be added without modifying an installed build.
 A pack placed in `assets/texture_pack/` before packaging is available on both
 platforms.
 
+One bundled example ships as `assets/texture_pack/neon/` (**Neon Nights**): it
+re-colors the map, box/rack/cassa/candies/arcade, Bob and part of the UI, ships
+dedicated stretch-friendly neon button and scrollbar textures, and sets the
+arcade and Bob animations to 6 fps. Select it in Settings; the default selection
+stays Vanilla.
+
 Each immediate subdirectory is a pack **id** when it contains either a
 `textures/` directory or a `pack.json` file. Dots at the start of a name are
 ignored. Packs are sorted by id, and `Vanilla` is always the first entry in the

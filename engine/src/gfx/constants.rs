@@ -46,6 +46,8 @@ pub const Z_UI_HOTBAR_CURSOR: f32 = 3.003;
 pub const Z_UI_PANEL: f32 = 3.004;
 // Кнопки, чекбоксы, слайдеры и иконки внутри окон — поверх подложки.
 pub const Z_UI_CONTROL: f32 = 3.0045;
+// Бегунок прокрутки/слайдера — всегда поверх своего жёлоба.
+pub const Z_UI_SCROLL_THUMB: f32 = 3.0046;
 // Тексты UI всегда поверх панелей/инвентаря (панели живут на Z_UI_PANEL),
 // иначе при пересоздании текста порядок может оказаться позади панели.
 pub const Z_UI_TEXT: f32 = 3.005;
@@ -170,6 +172,9 @@ pub const TEX_WEATHER: &str = "assets/tex/ui/weather.png";
 
 // Подложка кнопок (меню, диалоги, панель настроек).
 pub const TEX_BUTTON: &str = "assets/tex/ui/button/main.png";
+// Полоса прокрутки: жёлоб и бегунок (список модов).
+pub const TEX_SCROLL_TRACK: &str = "assets/tex/ui/scroll/track.png";
+pub const TEX_SCROLL_THUMB: &str = "assets/tex/ui/scroll/thumb.png";
 
 // === Текст (цвета, размеры) ===
 pub const WHITE: [u8; 3] = [255, 255, 255];

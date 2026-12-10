@@ -1,6 +1,6 @@
 # Assets
 
-Everything the game loads at runtime lives in `assets/`. There are 190 PNG
+Everything the game loads at runtime lives in `assets/`. There are 221 PNG
 files and 27 OGG files at the time of writing, all addressed by paths that start
 with `assets/`, for example `assets/tex/decor/regular/rack/rack_0.png`.
 
@@ -23,6 +23,7 @@ from `std::env` or an absolute location — always go through `core::asset`.
 | `assets/tex/cat_scene/` | intro planets and sea: `sun.png`, `earth.png`, `moon.png`, `continent.png`, `sea.png` |
 | `assets/tex/ui/` | panels, mode icons, cursor, sliders, checkboxes, shop/weather/settings art |
 | `assets/tex/ui/button/` | shared button background (`main.png`) used by menus and dialogs |
+| `assets/tex/ui/scroll/` | scrollbar groove (`track.png`) and handle (`thumb.png`) used by the Mods list |
 | `assets/tex/ui/icon_slots/` | inventory icons by category (`regular`, `carpets`, `light`, `walldecor`, `outdoor`, `new_year`) and `arrow_left.png`/`arrow_right.png` for tab paging |
 | `assets/tex/ui/mini_icons/` | small HUD icons (food, money, clock) and `next_left.png`/`next_right.png` for the settings selectors |
 | `assets/tex/ui/time_of_year/` | season buttons |

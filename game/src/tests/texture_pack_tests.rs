@@ -25,6 +25,18 @@ fn copy_png(relative: &str) {
 }
 
 #[test]
+fn bundled_neon_pack_is_discovered() {
+    let _guard = PACK_LOCK.lock().unwrap();
+    crate::core::texture_pack::rescan();
+    assert!(
+        crate::core::texture_pack::list()
+            .iter()
+            .any(|pack| pack.id == "neon" && pack.name == "Neon Nights"),
+        "the bundled neon pack and its display name must be discoverable"
+    );
+}
+
+#[test]
 fn pack_overlay_overrides_and_vanilla_fallback_work() {
     let _guard = PACK_LOCK.lock().unwrap();
     let root = test_root();

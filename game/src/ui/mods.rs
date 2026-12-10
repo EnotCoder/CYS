@@ -60,6 +60,49 @@ pub(crate) fn max_scroll(total: usize) -> usize {
     total.saturating_sub(MAX_ROWS)
 }
 
+fn page_count(total: usize) -> usize {
+    if total == 0 {
+        0
+    } else {
+        (total + MAX_ROWS - 1) / MAX_ROWS
+    }
+}
+
+fn page_start(page: usize, total: usize) -> usize {
+    (page * MAX_ROWS).min(max_scroll(total))
+}
+
+fn page_at(offset: f32, total: usize) -> usize {
+    let pages = page_count(total);
+    if pages == 0 {
+        return 0;
+    }
+    let mut best = 0;
+    let mut best_dist = f32::MAX;
+    for page in 0..pages {
+        let dist = (offset - page_start(page, total) as f32).abs();
+        if dist < best_dist {
+            best = page;
+            best_dist = dist;
+        }
+    }
+    best
+}
+
+fn nearest_page_offset(offset: f32, total: usize) -> usize {
+    page_start(page_at(offset, total), total)
+}
+
+fn step_page(offset: usize, total: usize, delta: isize) -> usize {
+    let pages = page_count(total);
+    if pages == 0 {
+        return 0;
+    }
+    let page = page_at(offset as f32, total) as isize;
+    let next = (page + delta).clamp(0, pages as isize - 1) as usize;
+    page_start(next, total)
+}
+
 fn thumb_height(total: usize) -> f32 {
     if total <= MAX_ROWS {
         SCROLLBAR_H
@@ -394,7 +437,7 @@ impl Mods {
         queue: &wgpu::Queue,
     ) {
         let tip = if max_scroll(self.mods.len()) > 0 {
-            "Wheel or drag to scroll · R to refresh"
+            "Wheel or drag to flip pages · R to refresh"
         } else {
             "R or Refresh rescans the mods folder"
         };
@@ -484,11 +527,11 @@ impl Mods {
             thumb_y(self.scroll_offset, self.mods.len()),
             SCROLLBAR_W * 1.8,
             thumb_height(self.mods.len()),
-            TEX_BUTTON,
+            TEX_SCROLL_THUMB,
             device,
             queue,
         );
-        ecs.update_transform_z(entity, Z_UI_CONTROL);
+        ecs.update_transform_z(entity, Z_UI_SCROLL_THUMB);
         ecs.update_sprite_alpha(entity, 0.95);
         self.thumb = Some(entity);
     }
@@ -504,12 +547,12 @@ impl Mods {
                 (SCROLLBAR_TOP + SCROLLBAR_BOT) / 2.0,
                 SCROLLBAR_W,
                 SCROLLBAR_H,
-                TEX_BUTTON,
+                TEX_SCROLL_TRACK,
                 device,
                 queue,
             );
             ecs.update_transform_z(track, Z_UI_CONTROL);
-            ecs.update_sprite_alpha(track, 0.45);
+            ecs.update_sprite_alpha(track, 0.9);
             self.track = Some(track);
         }
         self.update_thumb(ecs, device, queue);
@@ -717,8 +760,7 @@ impl Mods {
         }
         let (_, wy) = input.scroll_diff();
         if wy.abs() > 0.01 {
-            let raw = self.scroll_offset as f32 - wy;
-            let next = (raw.round() as usize).clamp(0, max);
+            let next = step_page(self.scroll_offset, self.mods.len(), if wy > 0.0 { -1 } else { 1 });
             if next != self.scroll_offset {
                 self.scroll_offset = next;
                 self.scroll_dirty = true;
@@ -735,7 +777,7 @@ impl Mods {
                 match self.drag_start_y {
                     Some(start) => {
                         let raw = self.drag_base + (wy - start) / ROW_STEP;
-                        let next = (raw.round() as usize).clamp(0, max);
+                        let next = nearest_page_offset(raw, self.mods.len());
                         if next != self.scroll_offset {
                             self.scroll_offset = next;
                             self.scroll_dirty = true;
@@ -912,6 +954,25 @@ mod tests {
         assert_eq!(max_scroll(MAX_ROWS + 3), 3);
         assert!((thumb_y(0, 9) - (SCROLLBAR_TOP - thumb_height(9) / 2.0)).abs() < 0.0001);
         assert!((thumb_y(3, 9) - (SCROLLBAR_BOT + thumb_height(9) / 2.0)).abs() < 0.0001);
+    }
+
+    #[test]
+    fn pages_flip_by_the_visible_row_count_and_reach_the_last_page() {
+        assert_eq!(page_count(0), 0);
+        assert_eq!(page_count(7), 2);
+        assert_eq!(page_count(13), 3);
+
+        assert_eq!(step_page(0, 7, 1), 1);
+        assert_eq!(step_page(1, 7, -1), 0);
+
+        assert_eq!(step_page(0, 13, 1), 6);
+        assert_eq!(step_page(6, 13, 1), 7);
+        assert_eq!(step_page(7, 13, -1), 6);
+        assert_eq!(step_page(6, 13, -1), 0);
+
+        assert_eq!(nearest_page_offset(2.0, 13), 0);
+        assert_eq!(nearest_page_offset(4.8, 13), 6);
+        assert_eq!(nearest_page_offset(6.8, 13), 7);
     }
 
     #[test]

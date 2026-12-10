@@ -26,8 +26,8 @@ impl Console {
     const H: f32 = 1.1;
     const INPUT_Y: f32 = 3.65;
     const OUTPUT_Y: f32 = 4.1;
-    const TEXT_X: f32 = -4.2;
-    const TEXT_W: f32 = 6.2;
+    const TEXT_LEFT: f32 = -7.4;
+    const TEXT_MAX_W: f32 = 6.2;
 
     pub fn new() -> Self {
         Self {
@@ -119,7 +119,7 @@ impl Console {
         }
     }
 
-    pub fn handle_text(&mut self) {
+    pub fn handle_text(&mut self, ecs: &mut EcsAdapter) {
         if !self.open {
             return;
         }
@@ -136,7 +136,7 @@ impl Console {
                 '\n' | '\r' => {
                     let cmd = self.input.trim().to_string();
                     self.input.clear();
-                    self.execute(&cmd);
+                    self.execute(&cmd, ecs);
                     self.dirty = true;
                 }
                 c if !c.is_control() => {
@@ -150,17 +150,57 @@ impl Console {
         }
     }
 
-    fn execute(&mut self, cmd: &str) {
+    fn execute(&mut self, cmd: &str, ecs: &mut EcsAdapter) {
         if cmd.is_empty() {
             return;
         }
-        let name = cmd.split_whitespace().next().unwrap_or("");
+        let parts: Vec<&str> = cmd.split_whitespace().collect();
+        let name = parts[0];
         match name {
-            "hello" => {
-                self.output = "hello world".to_string();
+            "hello" | "hi" | "Hello" => {
+                self.output = "Hello my user!".to_string();
+            }
+            "cls" | "clear" => {
+                self.output.clear();
+                self.input.clear();
+            }
+            "give" => {
+                self.cmd_give(&parts, ecs);
+            }
+            "end" => {
+                self.close(ecs);
             }
             _ => {
                 self.output = format!("unknown command: {}", name);
+            }
+        }
+    }
+
+    fn cmd_give(&mut self, parts: &[&str], ecs: &mut EcsAdapter) {
+        if parts.len() < 3 {
+            self.output = "usage: give <amount> <food|money>".to_string();
+            return;
+        }
+        let amount: i32 = match parts[1].parse() {
+            Ok(n) => n,
+            Err(_) => {
+                self.output = "usage: give <amount> <food|money>".to_string();
+                return;
+            }
+        };
+        match parts[2] {
+            "money" => {
+                let mut money = ecs.world.write_resource::<crate::ecs::components::Money>();
+                money.0 += amount;
+                self.output = format!("money + {}", amount);
+            }
+            "food" => {
+                let mut food = ecs.world.write_resource::<crate::ecs::components::TotalFood>();
+                food.0 += amount;
+                self.output = format!("food + {}", amount);
+            }
+            other => {
+                self.output = format!("can give only: food, money (got {})", other);
             }
         }
     }
@@ -198,6 +238,8 @@ impl Console {
         self.dirty = false;
 
         let input_line = format!("> {}_", self.input);
+        let (iw, _) = text_renderer.text_world_size(&input_line, FONT_SIZE_BTN, Self::TEXT_MAX_W, 1.0, GREEN);
+        let input_x = Self::TEXT_LEFT + iw / 2.0;
         let (ie, ik) = text_renderer.set_text(
             ecs,
             device,
@@ -206,9 +248,9 @@ impl Console {
             self.input_key,
             &input_line,
             FONT_SIZE_BTN,
-            Self::TEXT_X,
+            input_x,
             Self::INPUT_Y,
-            Self::TEXT_W,
+            Self::TEXT_MAX_W,
             1.0,
             GREEN,
         );
@@ -223,6 +265,8 @@ impl Console {
         } else {
             self.output.clone()
         };
+        let (ow, _) = text_renderer.text_world_size(&output_line, FONT_SIZE_BTN, Self::TEXT_MAX_W, 1.0, WHITE);
+        let output_x = Self::TEXT_LEFT + ow / 2.0;
         let (oe, ok) = text_renderer.set_text(
             ecs,
             device,
@@ -231,9 +275,9 @@ impl Console {
             self.output_key,
             &output_line,
             FONT_SIZE_BTN,
-            Self::TEXT_X,
+            output_x,
             Self::OUTPUT_Y,
-            Self::TEXT_W,
+            Self::TEXT_MAX_W,
             1.0,
             WHITE,
         );

@@ -114,13 +114,15 @@ impl App {
                 return;
             };
             if self.console.open {
-                self.console.handle_text();
-                self.console.sync(
-                    &mut self.scene_manager.ecs,
-                    &mut self.text_renderer,
-                    &wgpu_app.device,
-                    &wgpu_app.queue,
-                );
+                self.console.handle_text(&mut self.scene_manager.ecs);
+                if self.console.open {
+                    self.console.sync(
+                        &mut self.scene_manager.ecs,
+                        &mut self.text_renderer,
+                        &wgpu_app.device,
+                        &wgpu_app.queue,
+                    );
+                }
                 SceneAction::None
             } else {
                 let scene = self
@@ -145,7 +147,11 @@ impl App {
             SceneAction::Switch(name) => {
                 // Запрос на смену сцены (например, из меню в игру)
                 self.scene_manager.switch_to(&name, &mut self.text_renderer);
-                self.console.on_world_cleared();
+                if self.console.open && name != "game" {
+                    self.console.close(&mut self.scene_manager.ecs);
+                } else {
+                    self.console.on_world_cleared();
+                }
             }
             SceneAction::Quit => {
                 if let Some(scene) = self
@@ -421,10 +427,10 @@ impl ApplicationHandler for App {
             }
         ) {
             let text_input_active = cys_engine::text::text_input::TEXT_INPUT.is_active();
+            let in_game = self.scene_manager.current == "game";
             if self.console.open {
-                self.console
-                    .toggle(&mut self.scene_manager.ecs);
-            } else if !text_input_active {
+                self.console.toggle(&mut self.scene_manager.ecs);
+            } else if in_game && !text_input_active {
                 self.console.toggle(&mut self.scene_manager.ecs);
             }
             return;

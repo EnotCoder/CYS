@@ -355,7 +355,7 @@ pub fn create_slider(
         device,
         queue,
     );
-    ecs.update_transform_z(thumb, Z_UI_CONTROL);
+    ecs.update_transform_z(thumb, Z_UI_SCROLL_THUMB);
     ecs.update_sprite_scale(thumb, slider.hover_scale);
     slider.thumb = Some(thumb);
 
@@ -449,7 +449,7 @@ pub fn update_slider_thumb(
         device,
         queue,
     );
-    ecs.update_transform_z(thumb, Z_UI_CONTROL);
+    ecs.update_transform_z(thumb, Z_UI_SCROLL_THUMB);
     ecs.update_sprite_scale(thumb, slider.hover_scale);
     slider.thumb = Some(thumb);
 }

@@ -1,0 +1,8 @@
+mod.log("Happy Hour loaded")
+mod.set_balance("money_at_cassa", 8)
+mod.set_balance("money_at_candy", 2)
+mod.set_balance("money_at_arcade", 3)
+mod.set_balance("money_at_street_ice_cream", 4)
+mod.set_balance("candy_chance", 0.35)
+mod.set_balance("arcade_chance", 0.30)
+mod.set_balance("street_ice_cream_chance", 0.40)

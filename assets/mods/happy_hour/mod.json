@@ -1,0 +1,10 @@
+{
+  "author": "CYS",
+  "description": "Bigger payouts and more chances for candy, arcade and street ice cream",
+  "entry": "main.lua",
+  "game_version": "0.1.3",
+  "load_after": [],
+  "name": "Happy Hour",
+  "use": false,
+  "version": "1.0.0"
+}

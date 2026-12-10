@@ -420,7 +420,7 @@ impl Shop {
                 device,
                 queue,
             );
-            ecs.update_transform_z(th, Z_UI_CONTROL);
+            ecs.update_transform_z(th, Z_UI_SCROLL_THUMB);
             ecs.update_sprite_alpha(th, 0.6);
             self.thumb = Some(th);
         }

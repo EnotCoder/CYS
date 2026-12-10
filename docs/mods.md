@@ -14,9 +14,20 @@ take over.
 | Android | `assets/mods/<id>/`, bundled into the APK | none; the enabled state is kept in settings |
 
 Each immediate subdirectory with a `mod.json` is a mod; its folder name is the
-mod **id**. The two bundled examples ship in `assets/mods/`: `double_money`
-(shoppers pay more) and `big_shop` (extra starting money).
-Both bundled manifests have `"use": true`, so they are enabled by default.
+mod **id**. Seven bundled examples ship in `assets/mods/`:
+
+| Id | Effect | Default |
+|---|---|---|
+| `double_money` | Shoppers pay more | enabled |
+| `big_shop` | Extra starting money | enabled |
+| `happy_hour` | Bigger payouts and more candy, arcade and ice-cream visits | disabled |
+| `swift_shoppers` | Faster spawns, movement and shorter waits | disabled |
+| `budget_store` | Cheaper objects, lower rent and a larger starting budget | disabled |
+| `long_day` | Longer day/night cycle with logged phase changes | disabled |
+| `neon_box` | New `neon_box` item with its own texture and icon | disabled |
+
+The first two manifests have `"use": true`; the added examples use
+`"use": false`, so vanilla balance stays untouched until they are enabled.
 Desktop also scans mods under the user data directory, and the list is
 rescanned when the **Mods** window opens. Android mods require an APK rebuild.
 
@@ -146,9 +157,9 @@ window lists discovered mods in striped rows with an enable checkbox, title,
 author, version and status (`Loaded`, `Disabled`, `Pending restart`, `Error: ...`
 or `Needs game X`). The header shows how many mods are available and enabled;
 hovering a row shows its description in the footer. When there are more than
-six mods the list scrolls with the mouse wheel, by dragging inside the panel
-or by dragging the scrollbar on the right — checkboxes always belong to the
-row you clicked, even after scrolling. **Refresh** (or `R`) rescans the mods
+six mods the list flips a page of rows at a time with the mouse wheel or by
+dragging inside the panel; the scrollbar on the right scrolls continuously.
+Checkboxes always belong to the row you clicked, even after scrolling. **Refresh** (or `R`) rescans the mods
 folder without closing the window, keeping the current selection; a mod whose
 folder was removed is dropped from the saved list. `Escape`, the **Close**
 button or a click outside the panel returns to the previous screen.

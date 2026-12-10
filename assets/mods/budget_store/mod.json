@@ -1,0 +1,10 @@
+{
+  "author": "CYS",
+  "description": "Cheaper objects, lower rent and a larger starting budget",
+  "entry": "main.lua",
+  "game_version": "0.1.3",
+  "load_after": [],
+  "name": "Budget Store",
+  "use": false,
+  "version": "1.0.0"
+}

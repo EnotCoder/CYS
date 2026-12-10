@@ -28,7 +28,7 @@ selected by name, for example `cargo test door`.
 | `game/src/tests/input_tests.rs` | zoom, UI hit tests, slider, shop scrolling, world name, door fade, weather |
 | `game/src/tests/anim_tests.rs` | `PanelAnim` open/close/cancel and text sprites |
 | `game/src/tests/mods_tests.rs` | mod discovery, manifest defaults and `use` parsing, path sandbox, blocked Lua globals, events, balance/item overrides, texture layers, `enabled_from`, `write_use_flag`, bundled manifests |
-| `game/src/ui/mods.rs` (unit test) | scroll offset and scrollbar thumb math; a scrolled row resolves to its own mod id; shared status text sprite is kept while another mod row still uses it |
+| `game/src/ui/mods.rs` (unit test) | page flipping and scrollbar thumb math; a scrolled row resolves to its own mod id; shared status text sprite is kept while another mod row still uses it |
 | `game/src/tests/texture_pack_tests.rs` | file overlay, `pack.json` overrides, path safety, vanilla fallback |
 | `game/src/tests/shader_pack_tests.rs` | shader discovery, WGSL loading, broken manifest fallback, path traversal protection |
 | `game/src/tests/docs.rs` | source map completeness and live links |
@@ -91,9 +91,10 @@ Before a release, run the game and check:
   `big_shop` shows `Pending restart`, and re-entering the world applies balance
   and item changes; disabling one mod and enabling the other keeps both status
   lines visible (no `null` texture on the disabled row);
-- with more than six mods, wheel / drag scrolling reaches the last row and the
-  scrollbar thumb follows; clicking a checkbox after scrolling toggles the mod
-  on that row, not the one at the top of the list;
+- with more than six mods, the wheel and a drag inside the panel flip whole
+  pages and reach the last partial page; the scrollbar thumb follows and
+  clicking a checkbox after scrolling toggles the mod on that row, not the one
+  at the top of the list;
 - adding or removing a mod folder while the panel is open and pressing **Refresh**
   (or `R`) updates the list and counter without closing it, keeping other
   checkboxes as they were;

@@ -1,0 +1,27 @@
+{
+  "name": "Neon Nights",
+  "description": "Cool neon recolor of the shop, Bob and the interface",
+  "author": "CYS",
+  "version": "1.0.0",
+  "objects": {
+    "arcade_machine": {
+      "animated": true,
+      "frames": [
+        "textures/decor/regular/arcade_machine/a_m_1.png",
+        "textures/decor/regular/arcade_machine/a_m_2.png"
+      ],
+      "fps": 6.0,
+      "loop": true
+    }
+  },
+  "npcs": {
+    "bob": {
+      "idle": ["textures/characters/bob/bob.png"],
+      "walk": [
+        "textures/characters/bob/bob_walk_1.png",
+        "textures/characters/bob/bob_walk_2.png"
+      ],
+      "fps": 6.0
+    }
+  }
+}

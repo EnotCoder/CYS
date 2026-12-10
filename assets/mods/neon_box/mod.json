@@ -1,0 +1,10 @@
+{
+  "author": "CYS",
+  "description": "Adds a glowing neon box item with its own texture and icon",
+  "entry": "main.lua",
+  "game_version": "0.1.3",
+  "load_after": [],
+  "name": "Neon Box",
+  "use": false,
+  "version": "1.0.0"
+}

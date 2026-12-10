@@ -3,12 +3,13 @@
 Texture packs live in `assets/texture_pack/` on both desktop and Android. This
 folder is packed into the APK; desktop reads the same folder from the checkout
 or an installed build and also scans `<user data>/assets/texture_pack/` for
-custom packs. No ready-made packs ship yet; the folder is kept so a pack can
-be added in one place on both platforms.
+custom packs. One example ships: `neon/` re-colors the map, shop objects, Bob
+and part of the UI, includes dedicated neon button and scrollbar panels, and
+sets a faster arcade/Bob animation rate.
 
 ```text
 assets/texture_pack/
-  <id>/
+  neon/
     pack.json          # optional
     textures/          # mirror of assets/tex/
       map/grass.png

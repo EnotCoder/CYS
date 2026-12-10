@@ -1,0 +1,10 @@
+{
+  "author": "CYS",
+  "description": "More shoppers arrive sooner, walk faster and spend less time waiting",
+  "entry": "main.lua",
+  "game_version": "0.1.3",
+  "load_after": [],
+  "name": "Swift Shoppers",
+  "use": false,
+  "version": "1.0.0"
+}

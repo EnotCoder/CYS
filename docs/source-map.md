@@ -113,6 +113,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 - `game/src/scenes/cutscene/stars.rs` — cutscene stars.
 - `game/src/scenes/cutscene/timeline.rs` — cutscene timeline.
 - `game/src/scenes/game/mod.rs` — game scene.
+- `game/src/scenes/game/background.rs` — shop economy while the basement is open.
 - `game/src/scenes/game/camera.rs` — camera panning and clamping.
 - `game/src/scenes/game/day_night.rs` — day/night cycle.
 - `game/src/scenes/game/hud.rs` — HUD.

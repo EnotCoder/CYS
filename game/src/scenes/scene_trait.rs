@@ -76,6 +76,10 @@ pub trait Scene {
     fn night_factor(&self) -> f32 {
         0.0
     }
+    /// Показывать ли счётчик FPS в этой сцене (по умолчанию — да).
+    fn shows_fps(&self) -> bool {
+        true
+    }
     /// Список источников света в сцене
     fn lights(&self, _ecs: &crate::EcsAdapter) -> Vec<crate::core::buffers::LightData> {
         Vec::new()

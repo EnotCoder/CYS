@@ -172,18 +172,7 @@ impl App {
                 // Переключение вертикальной синхронизации на лету
                 if let Some(ref mut wgpu_app) = self.wgpu_app {
                     if let Some(ref surface) = self.surface {
-                        let desired = if enabled {
-                            wgpu::PresentMode::Fifo
-                        } else {
-                            wgpu::PresentMode::Mailbox
-                        };
-                        let mode = if wgpu_app.surface_caps.present_modes.contains(&desired) {
-                            desired
-                        } else {
-                            wgpu_app.surface_caps.present_modes[0]
-                        };
-                        wgpu_app.config.present_mode = mode;
-                        surface.configure(&wgpu_app.device, &wgpu_app.config);
+                        wgpu_app.set_vsync(surface, enabled);
                     }
                 }
             }
@@ -396,7 +385,11 @@ impl ApplicationHandler for App {
         let size = window.inner_size();
         wgpu_app.config.width = size.width;
         wgpu_app.config.height = size.height;
-        surface.configure(&wgpu_app.device, &wgpu_app.config);
+        // Настройка VSync из data/settings.json применяется и после возврата из
+        // фона: на Android поверхность пересоздаётся, и режим показа нужно
+        // выставить заново, иначе он снова станет Fifo.
+        let vsync = cys_game::save::SETTINGS.lock().unwrap().vsync;
+        wgpu_app.set_vsync(&surface, vsync);
         wgpu_app.depth_buffer.resize(&wgpu_app.device, size);
 
         self.window = Some(window);

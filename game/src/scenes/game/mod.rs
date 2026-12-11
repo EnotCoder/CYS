@@ -22,6 +22,7 @@ use specs::{Join, WorldExt};
 use std::collections::{HashMap, HashSet};
 use winit::keyboard::KeyCode;
 
+mod background;
 mod camera;
 pub(crate) mod day_night;
 mod hud;
@@ -97,6 +98,8 @@ pub struct GameScene {
     npc_script: Option<crate::scripts::npc::NpcScript>,
     hud: GameHud,
     shoppers: ShopperManager,
+    // Экономика магазина, пока игрок находится в подвале.
+    background_shop: background::BackgroundShop,
     day_night: DayNightCycle,
     /// Предыдущая фаза дня/ночи — для событий day_start / night_start.
     was_night: bool,
@@ -181,6 +184,7 @@ impl GameScene {
             npc_script: Some(crate::scripts::npc::NpcScript::new()),
             hud: GameHud::new(),
             shoppers: ShopperManager::new(),
+            background_shop: background::BackgroundShop::new(),
             day_night: DayNightCycle::new(),
             was_night: false,
             food_pulses: Vec::new(),
@@ -585,6 +589,7 @@ impl Scene for GameScene {
         self.pending_vsync = if saved.vsync { None } else { Some(false) };
         self.hud.reset();
         self.shoppers.clear();
+        self.background_shop.reset();
         self.day_night.reset();
         self.was_night = false;
         self.food_pulses.clear();
@@ -1358,6 +1363,19 @@ impl Scene for GameScene {
 
         // --- Обновление всех объектов по компонентам ---
         if !paused {
+            // Пока игрок в подвале, магазин остаётся в LevelState и продолжает
+            // работать: коробки пополняются, покупатели платят за еду.
+            if self.current_level == -1 {
+                if let Some(state) = self.level_states.get_mut(&0) {
+                    let income =
+                        self.background_shop
+                            .tick(state, self.active, &self.config, dt);
+                    if income > 0 {
+                        let mut money = ecs.world.write_resource::<Money>();
+                        money.0 = money.0.saturating_add(income);
+                    }
+                }
+            }
             // Периодическая регенерация еды в ящиках (box)
             self.food_timer += dt;
             if self.food_timer >= self.config.food_regen_tick {

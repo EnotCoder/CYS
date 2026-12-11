@@ -209,6 +209,16 @@ basement copy has fixed rules, so delete mode cannot remove it there; the shop
 entrance stays removable. `BasementPlaced` remembers whether the player has
 built the entrance, so it survives a reload.
 
+The shop keeps running while the player is in the basement. Its last `LevelState`
+is updated by `BackgroundShop` every frame: boxes still regenerate food, and, if
+the shop is open and has a register, simulated shoppers consume rack/candy/stall
+stock and add their payments to the money counter. Returning to the shop restores
+those updated food counts and the accumulated box food, so no income or
+regeneration is lost during the visit, and the store is repopulated with a fresh
+group of shoppers so it does not look abandoned. Closing the shop stops the
+simulated shoppers but not box regeneration; rent and the day/night cycle
+continue as before.
+
 ## Input summary
 
 | Action | Desktop | Touch |

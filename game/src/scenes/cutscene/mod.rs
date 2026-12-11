@@ -120,6 +120,10 @@ impl Scene for IntroScene {
         MenuScene::place_decor(ecs);
     }
 
+    fn shows_fps(&self) -> bool {
+        false
+    }
+
     fn update(
         &mut self,
         _ecs: &mut crate::EcsAdapter,

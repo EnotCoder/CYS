@@ -87,6 +87,21 @@ impl SceneManager {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) {
+        // В меню и вступлении счётчик не нужен: убираем уже созданную строку.
+        if !self
+            .scenes
+            .get(&self.current)
+            .is_some_and(|scene| scene.shows_fps())
+        {
+            if let Some(entity) = self.fps_entity.take() {
+                self.ecs.delete_entity(entity);
+            }
+            if let Some(key) = self.fps_sprite_key.take() {
+                self.ecs.sprite_cache.remove(&key);
+            }
+            self.last_fps = 0;
+            return;
+        }
         let cleared = self.last_clear_count != self.ecs.clear_count;
         let top_dy = self
             .scenes

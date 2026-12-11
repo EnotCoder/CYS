@@ -16,8 +16,8 @@ use crate::data::map::{
 };
 use crate::data::{attach_point_light, make_slot};
 use crate::ecs::components::{
-    BasementPlaced, BusyCassas, FenceComponent, FoodStorage, Money, ObjectTag, PowerOn, ShopOwned,
-    TotalFood,
+    BasementPlaced, BusyCassas, BusySpots, FenceComponent, FoodStorage, Money, ObjectTag, PowerOn,
+    ShopOwned, TotalFood,
 };
 use crate::ui::text_renderer::TextRenderer;
 use crate::EcsAdapter;
@@ -95,6 +95,7 @@ impl GameScene {
         level: i32,
         skip_save: bool,
     ) {
+        let from_level = self.current_level;
         if !skip_save {
             self.save_current_level(ecs);
         }
@@ -109,7 +110,11 @@ impl GameScene {
         self.particles.reset(ecs);
         self.weather_fx.reset();
         crate::audio::stop_ambient();
+        // Сущности покупателей удалены вместе с миром, а брони касс и мест
+        // больше не принадлежат никому: иначе они перейдут на новый уровень.
+        self.shoppers.clear();
         ecs.world.write_resource::<BusyCassas>().0.clear();
+        ecs.world.write_resource::<BusySpots>().0.clear();
 
         self.current_level = level;
         ecs.current_level = level;
@@ -233,6 +238,14 @@ impl GameScene {
 
         self.hud.reset();
         self.rebuild_ui(ecs, text_renderer, device, queue);
+
+        // Возвращение из подвала: магазин был очищен вместе с миром, поэтому
+        // населяем его заново — иначе кажется, что все посетители ушли.
+        if level == 0 && from_level == -1 && self.active {
+            let count = (self.config.max_shoppers / 4).max(2);
+            self.shoppers
+                .refill(ecs, &self.npc_walkable, &self.config, count);
+        }
     }
 
     /// Пересоздаёт UI-сущности сцены после смены уровня (т.к. мир очищен)

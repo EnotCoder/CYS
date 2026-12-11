@@ -65,7 +65,7 @@ suspended           → surface = None
 2. `scene.update(...)` — input, gameplay, animations. Returns `SceneAction`.
 3. Apply the action: `Switch`, `Quit`, `VsyncToggle`, `None`.
 4. Update IME state (text input on desktop and Android).
-5. Tick the FPS counter and refresh the FPS label.
+5. Tick the FPS counter and refresh the FPS label (menu and intro hide it).
 6. `scene.sprites(...)` and `scene.lights(...)` — collect render data per layer,
    already culled by the visible bounds.
 7. Write world uniforms (`Size`) and UI uniforms (`UiUniforms`).

@@ -856,6 +856,10 @@ impl Scene for MenuScene {
         crate::audio::play_music("music");
     }
 
+    fn shows_fps(&self) -> bool {
+        false
+    }
+
     fn update(
         &mut self,
         ecs: &mut crate::EcsAdapter,

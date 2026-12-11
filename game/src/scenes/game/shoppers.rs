@@ -238,6 +238,22 @@ impl ShopperManager {
         }
     }
 
+    /// Заново населяет магазин после возвращения с другого уровня: мир был
+    /// очищен, поэтому покупатели создаются с нуля, чтобы не казалось, что
+    /// все посетители разом ушли.
+    pub fn refill(
+        &mut self,
+        ecs: &mut EcsAdapter,
+        walkable: &HashSet<Node>,
+        config: &BalanceConfig,
+        count: usize,
+    ) {
+        self.clear();
+        for _ in 0..count.min(config.max_shoppers) {
+            self.spawn_shopper(ecs, walkable, config);
+        }
+    }
+
     #[cfg(test)]
     fn mark_count(&self) -> usize {
         self.shoppers.iter().filter(|s| s.is_mark()).count()
@@ -299,5 +315,30 @@ mod tests {
             manager.tick(&mut ecs, 0.1, &walkable, true, &config, None);
         }
         assert_eq!(manager.mark_count(), 0);
+    }
+
+    #[test]
+    fn refill_fills_an_empty_shop_after_a_level_switch() {
+        let mut ecs = ready_shop();
+        let walkable = load_walkable_cells();
+        let config = fast_config(0.0);
+        let mut manager = ShopperManager::new();
+
+        manager.refill(&mut ecs, &walkable, &config, 4);
+
+        assert_eq!(manager.shoppers.len(), 4);
+    }
+
+    #[test]
+    fn refill_never_exceeds_the_shopper_limit() {
+        let mut ecs = ready_shop();
+        let walkable = load_walkable_cells();
+        let mut config = fast_config(0.0);
+        config.max_shoppers = 2;
+        let mut manager = ShopperManager::new();
+
+        manager.refill(&mut ecs, &walkable, &config, 10);
+
+        assert_eq!(manager.shoppers.len(), 2);
     }
 }

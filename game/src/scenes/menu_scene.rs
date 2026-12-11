@@ -121,6 +121,12 @@ pub struct MenuScene {
 
 impl MenuScene {
     pub fn new() -> Self {
+        // Панель настроек должна сразу показывать сохранённые значения
+        // (в том числе VSync), а не жёсткие значения по умолчанию.
+        let mut settings_ui = Settings::new();
+        settings_ui.hide_menu_button();
+        settings_ui.apply_saved(&crate::save::SETTINGS.lock().unwrap().clone());
+
         MenuScene {
             ready: false,
             splash_shown: false,
@@ -145,11 +151,7 @@ impl MenuScene {
             settings_scale: 1.0,
             mods_scale: 1.0,
             quit_scale: 1.0,
-            settings_ui: {
-                let mut ui = Settings::new();
-                ui.hide_menu_button();
-                ui
-            },
+            settings_ui,
             mods_ui: Mods::new(),
             last_frame: None,
             ui_scale: MENU_MAP_SIZE,

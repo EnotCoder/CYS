@@ -116,11 +116,15 @@ requires a restart because `TextRenderer` caches the font at startup.
 The settings panel switches the surface present mode at runtime:
 
 - VSync on → `PresentMode::Fifo`;
-- VSync off → `PresentMode::Mailbox` when the adapter supports it, otherwise
-  the first supported mode.
+- VSync off → the best unsynchronized mode the adapter reports: `Immediate`
+  first on Android (where `Mailbox` is often missing), `Mailbox` first on
+  desktop, then the other one, `FifoRelaxed`, and finally `Fifo` as a last
+  resort.
 
 No restart is needed; the scene returns `SceneAction::VsyncToggle(bool)` and
-`App` reconfigures the surface.
+`App` reconfigures the surface. The saved value is also applied again whenever
+the surface is recreated (for example, after Android returns from the
+background), so the toggle stays effective.
 
 ## Fullscreen
 

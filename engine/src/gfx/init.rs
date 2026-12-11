@@ -240,6 +240,15 @@ impl WgpuApp {
         }
     }
 
+    /// Включает или выключает вертикальную синхронизацию и сразу
+    /// перенастраивает поверхность. Без VSync выбирается лучший доступный
+    /// режим без ожидания кадров, поэтому переключатель работает и на Android,
+    /// где `Mailbox` часто отсутствует.
+    pub fn set_vsync(&mut self, surface: &wgpu::Surface<'_>, enabled: bool) {
+        self.config.present_mode = pick_present_mode(&self.surface_caps.present_modes, enabled);
+        surface.configure(&self.device, &self.config);
+    }
+
     // --- Приватные helper'ы ---
 
     // Находит совместимый с поверхностью GPU-адаптер (графическую карту).
@@ -430,6 +439,41 @@ impl WgpuApp {
 //  Вспомогательные функции на уровне модуля
 // ========================================================================
 
+/// Выбирает режим показа поверхности для нужного состояния VSync.
+/// Включённый всегда `Fifo` (он поддерживается везде). Без VSync на Android
+/// сначала пробуем `Immediate` — настоящий «без синхронизации»; `Mailbox`
+/// там часто не поддерживается, и старый код откатывался на `Fifo`, из-за
+/// чего выключение VSync не давало эффекта. На десктопе предпочитается
+/// `Mailbox` (без разрывов), затем `Immediate`, `FifoRelaxed` и `Fifo`
+/// как последний резерв.
+pub(crate) fn pick_present_mode(
+    available: &[wgpu::PresentMode],
+    enabled: bool,
+) -> wgpu::PresentMode {
+    if enabled {
+        return wgpu::PresentMode::Fifo;
+    }
+    let preferred = if cfg!(target_os = "android") {
+        [
+            wgpu::PresentMode::Immediate,
+            wgpu::PresentMode::Mailbox,
+            wgpu::PresentMode::FifoRelaxed,
+            wgpu::PresentMode::Fifo,
+        ]
+    } else {
+        [
+            wgpu::PresentMode::Mailbox,
+            wgpu::PresentMode::Immediate,
+            wgpu::PresentMode::FifoRelaxed,
+            wgpu::PresentMode::Fifo,
+        ]
+    };
+    preferred
+        .into_iter()
+        .find(|mode| available.contains(mode))
+        .unwrap_or(wgpu::PresentMode::Fifo)
+}
+
 // Конфигурация поверхности (размер, формат, порядок кадров Fifo).
 // Используется и на старте, и при изменении размера окна.
 pub fn surface_config(
@@ -448,5 +492,39 @@ pub fn surface_config(
         view_formats: vec![],
         color_space: wgpu::SurfaceColorSpace::Srgb,
         desired_maximum_frame_latency: crate::core::constants::DESIRED_FRAME_LATENCY,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn vsync_always_uses_fifo() {
+        let available = [wgpu::PresentMode::Immediate, wgpu::PresentMode::Fifo];
+        assert_eq!(
+            pick_present_mode(&available, true),
+            wgpu::PresentMode::Fifo
+        );
+    }
+
+    #[test]
+    fn no_vsync_falls_back_when_the_preferred_mode_is_missing() {
+        let available = [wgpu::PresentMode::Fifo];
+        assert_eq!(
+            pick_present_mode(&available, false),
+            wgpu::PresentMode::Fifo
+        );
+    }
+
+    #[test]
+    fn no_vsync_never_gets_stuck_on_fifo_when_an_unsynced_mode_exists() {
+        let available = [
+            wgpu::PresentMode::Fifo,
+            wgpu::PresentMode::Mailbox,
+            wgpu::PresentMode::Immediate,
+        ];
+        let mode = pick_present_mode(&available, false);
+        assert_ne!(mode, wgpu::PresentMode::Fifo);
     }
 }

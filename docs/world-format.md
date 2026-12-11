@@ -205,7 +205,7 @@ save.
 
 | Field | Default | Meaning |
 |---|---|---|
-| `vsync` | `true` | present mode `Fifo` vs `Mailbox` |
+| `vsync` | `true` | present mode `Fifo` vs the best unsynchronized mode |
 | `zoom_speed` | `0.1` | wheel/pinch zoom step |
 | `music` | `true` | background music |
 | `sfx` | `true` | sound effects |

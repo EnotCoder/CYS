@@ -20,14 +20,16 @@ pub struct Console {
 }
 
 impl Console {
-    const X: f32 = -4.2;
-    const Y: f32 = 3.9;
-    const W: f32 = 6.8;
-    const H: f32 = 1.1;
-    const INPUT_Y: f32 = 3.65;
-    const OUTPUT_Y: f32 = 4.1;
+    // Панель повторяет пропорции текстуры console_texture.png (48×32)
+    // и увеличена в 1.5 раза: 4.5 × 3.0 вместо прежних 4.0 × 1.25.
+    const X: f32 = -5.35;
+    const Y: f32 = 3.0;
+    const W: f32 = 4.5;
+    const H: f32 = Self::W * 32.0 / 48.0;
+    const INPUT_Y: f32 = 3.45;
+    const OUTPUT_Y: f32 = 3.9;
     const TEXT_LEFT: f32 = -7.4;
-    const TEXT_MAX_W: f32 = 6.2;
+    const TEXT_MAX_W: f32 = 3.6;
 
     pub fn new() -> Self {
         Self {
@@ -222,11 +224,10 @@ impl Console {
                 Self::Y,
                 Self::W,
                 Self::H,
-                "assets/tex/dev_tools/black.png",
+                "assets/tex/ui/console_texture.png",
                 device,
                 queue,
             );
-            ecs.update_sprite_alpha(bg, 0.8);
             ecs.update_transform_z(bg, Z_UI_DIALOG);
             self.bg = Some(bg);
             self.dirty = true;

@@ -21,13 +21,13 @@ pub struct Console {
 
 impl Console {
     // Панель повторяет пропорции текстуры console_texture.png (48×32)
-    // и увеличена в 1.5 раза: 4.5 × 3.0 вместо прежних 4.0 × 1.25.
-    const X: f32 = -5.35;
-    const Y: f32 = 3.0;
-    const W: f32 = 4.5;
+    // и увеличена ещё на 20%: 5.4 × 3.6 вместо прежних 4.5 × 3.0.
+    const X: f32 = -4.9;
+    const Y: f32 = 2.7;
+    const W: f32 = 5.4;
     const H: f32 = Self::W * 32.0 / 48.0;
-    const INPUT_Y: f32 = 3.45;
-    const OUTPUT_Y: f32 = 3.9;
+    const INPUT_Y: f32 = 3.35;
+    const OUTPUT_Y: f32 = 3.8;
     const TEXT_LEFT: f32 = -7.4;
     const TEXT_MAX_W: f32 = 3.6;
 

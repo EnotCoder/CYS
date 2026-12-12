@@ -1333,6 +1333,16 @@ impl Scene for GameScene {
         // мобильном меню паузы).
         let paused = self.settings.open || self.mods.open;
 
+        // Команда консоли "set time": переводим часы на запрошенное время.
+        if let Some((hours, minutes)) = ecs
+            .world
+            .write_resource::<crate::ecs::components::SetTimeRequest>()
+            .0
+            .take()
+        {
+            self.day_night.set_time(hours, minutes, &self.config);
+        }
+
         // Прогресс дня/ночи и события модов
         if !paused {
             self.day_night.tick(dt);

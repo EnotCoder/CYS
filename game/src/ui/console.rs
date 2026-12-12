@@ -159,8 +159,11 @@ impl Console {
         let parts: Vec<&str> = cmd.split_whitespace().collect();
         let name = parts[0];
         match name {
-            "hello" | "hi" | "Hello" => {
+            "hello" | "hi" | "Hello" | "Hi" => {
                 self.output = "Hello my user!".to_string();
+            }
+            "set" => {
+                self.cmd_set(&parts, ecs);
             }
             "cls" | "clear" => {
                 self.output.clear();
@@ -169,11 +172,46 @@ impl Console {
             "give" => {
                 self.cmd_give(&parts, ecs);
             }
-            "end" => {
+            "info" => {
+                self.output = format!(
+                    "CYS - create your shop | version {}",
+                    env!("CARGO_PKG_VERSION")
+                );
+            }
+            "help" => {
+                self.output = "hello | hi | set time HH:MM | clear | cls | give <amount> <food|money> | info | help | end | exit".to_string();
+            }
+            "end" | "exit" => {
                 self.close(ecs);
             }
             _ => {
                 self.output = format!("unknown command: {}", name);
+            }
+        }
+    }
+
+    fn cmd_set(&mut self, parts: &[&str], ecs: &mut EcsAdapter) {
+        if parts.len() < 3 {
+            self.output = "usage: set time HH:MM".to_string();
+            return;
+        }
+        if parts[1] != "time" {
+            self.output = format!("can set only: time (got {})", parts[1]);
+            return;
+        }
+        let value = parts[2];
+        match parse_time(value) {
+            Some((hours, minutes)) => {
+                ecs.world
+                    .write_resource::<crate::ecs::components::SetTimeRequest>()
+                    .0 = Some((hours, minutes));
+                self.output = format!("time set to {:02}:{:02}", hours, minutes);
+            }
+            None if is_time_format(value) => {
+                self.output = format!("time value out of range: {}", value);
+            }
+            None => {
+                self.output = format!("invalid time format, expected HH:MM (got {})", value);
             }
         }
     }
@@ -287,5 +325,52 @@ impl Console {
         if let Some(e) = self.output_text {
             ecs.update_transform_z(e, Z_UI_DIALOG_TEXT);
         }
+    }
+}
+
+fn is_time_format(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 5
+        && bytes[0].is_ascii_digit()
+        && bytes[1].is_ascii_digit()
+        && bytes[2] == b':'
+        && bytes[3].is_ascii_digit()
+        && bytes[4].is_ascii_digit()
+}
+
+fn parse_time(value: &str) -> Option<(u8, u8)> {
+    if !is_time_format(value) {
+        return None;
+    }
+    let hours: u8 = value[0..2].parse().ok()?;
+    let minutes: u8 = value[3..5].parse().ok()?;
+    if hours <= 23 && minutes <= 59 {
+        Some((hours, minutes))
+    } else {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_time_format, parse_time};
+
+    #[test]
+    fn parse_time_accepts_valid_clock_values() {
+        assert_eq!(parse_time("00:00"), Some((0, 0)));
+        assert_eq!(parse_time("23:59"), Some((23, 59)));
+        assert_eq!(parse_time("09:05"), Some((9, 5)));
+    }
+
+    #[test]
+    fn parse_time_rejects_bad_values() {
+        assert_eq!(parse_time("24:00"), None);
+        assert_eq!(parse_time("12:60"), None);
+        assert_eq!(parse_time("1:00"), None);
+        assert_eq!(parse_time("12-00"), None);
+        assert_eq!(parse_time("ab:cd"), None);
+
+        assert!(is_time_format("12:00"));
+        assert!(!is_time_format("12-00"));
     }
 }

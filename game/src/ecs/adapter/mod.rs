@@ -14,8 +14,8 @@ use crate::core::constants::*;
 use crate::core::util;
 use crate::ecs::components::{
     BasementPlaced, BusyCassas, BusySpots, DoorProgress, FenceComponent, FoodStorage, Money,
-    ObjectTag, PlacementError, PointLight, PowerOn, Rotation, Season, ShopDenied, ShopOwned,
-    ShopperTag, SpriteComponent, TotalFood, Transform,
+    ObjectTag, PlacementError, PointLight, PowerOn, Rotation, Season, SetTimeRequest, ShopDenied,
+    ShopOwned, ShopperTag, SpriteComponent, TotalFood, Transform,
 };
 use crate::ecs::particles::PlacementFxEvent;
 use crate::Sprite;
@@ -95,6 +95,7 @@ impl EcsAdapter {
         world.insert(BasementPlaced(false));
         world.insert(PowerOn(true));
         world.insert(PlacementError(None));
+        world.insert(SetTimeRequest(None));
         world.insert(ShopOwned(Vec::new()));
         world.insert(ShopDenied(false));
         world.insert(Season::default());
@@ -498,5 +499,7 @@ impl EcsAdapter {
         self.world.write_resource::<BasementPlaced>().0 = false;
         // Дверь магазина возвращается в закрытое состояние вместе с миром.
         *self.world.write_resource::<DoorProgress>() = DoorProgress::new();
+        // Неприменённый запрос времени из прошлого мира не должен срабатывать.
+        self.world.write_resource::<SetTimeRequest>().0 = None;
     }
 }

@@ -30,6 +30,17 @@ impl DayNightCycle {
         self.elapsed += dt;
     }
 
+    /// Переводит часы на заданное время внутри текущего игрового цикла.
+    pub fn set_time(&mut self, hours: u8, minutes: u8, config: &BalanceConfig) {
+        let cycle = config.day_cycle_secs;
+        if cycle <= 0.0 {
+            return;
+        }
+        let day = (self.elapsed / cycle).floor();
+        let target = (hours as f64 * 60.0 + minutes as f64) / (24.0 * 60.0) * cycle;
+        self.elapsed = day * cycle + target;
+    }
+
     /// Коэффициент затенения 0..1 в текущий момент времени.
     /// В течение дня — 0, ночью — 1, между ними — линейный плавный переход.
     pub fn factor(&self, config: &BalanceConfig) -> f32 {
@@ -66,9 +77,11 @@ impl DayNightCycle {
     pub fn time_string(&self, config: &BalanceConfig) -> String {
         let cycle = config.day_cycle_secs;
         let total_sec = self.elapsed % cycle;
-        let hours_f = total_sec / cycle * 24.0;
-        let hours = (hours_f as i32) % 24;
-        let minutes = ((hours_f - hours_f.floor()) * 60.0) as i32;
+        // Небольшая поправка, чтобы 23:59 не показывалось как 23:58
+        // из-за погрешности деления с плавающей точкой.
+        let total_min = (total_sec / cycle * 24.0 * 60.0 + 1e-6).floor() as i32;
+        let hours = (total_min / 60) % 24;
+        let minutes = total_min % 60;
         format!("T:  {:02}:{:02}", hours, minutes)
     }
 }

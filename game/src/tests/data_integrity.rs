@@ -406,6 +406,24 @@ fn day_night_time_string_wraps_every_cycle() {
 }
 
 #[test]
+fn day_night_set_time_moves_clock_within_cycle() {
+    use crate::scenes::game::day_night::DayNightCycle;
+
+    let cfg = BalanceConfig::default();
+    let mut c = DayNightCycle::new();
+    c.tick(cfg.day_cycle_secs * 2.5);
+
+    c.set_time(6, 30, &cfg);
+    assert_eq!(c.time_string(&cfg), "T:  06:30");
+
+    c.set_time(23, 59, &cfg);
+    assert_eq!(c.time_string(&cfg), "T:  23:59");
+
+    c.set_time(0, 0, &cfg);
+    assert_eq!(c.time_string(&cfg), "T:  00:00");
+}
+
+#[test]
 fn balance_defaults_are_sane() {
     let cfg = BalanceConfig::default();
     assert!(cfg.day_secs < cfg.night_start_secs);

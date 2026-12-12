@@ -21,7 +21,9 @@ use cys_game::ui::text_renderer::TextRenderer;
 
 use winit::application::ApplicationHandler;
 use winit::dpi::PhysicalSize;
-use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, StartCause, Touch, TouchPhase, WindowEvent};
+#[cfg(not(target_os = "android"))]
+use winit::event::MouseScrollDelta;
 use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 #[cfg(not(target_os = "android"))]
@@ -51,6 +53,18 @@ struct App {
     // Последнее применённое состояние IME (чтобы не дёргать окно каждый кадр)
     ime_active: bool,
     console: cys_game::ui::console::Console,
+    // Свайп по консоли (Android/тач): листает историю или вывод.
+    console_touch: Option<ConsoleTouch>,
+    // Накопленное колесо мыши над консолью, в «строках».
+    #[cfg(not(target_os = "android"))]
+    console_wheel: f32,
+}
+
+struct ConsoleTouch {
+    id: u64,
+    last_y: f32,
+    accum: f32,
+    zone: cys_game::ui::console::TouchZone,
 }
 
 impl App {
@@ -86,6 +100,103 @@ impl App {
             quit_requested: false,
             ime_active: false,
             console: cys_game::ui::console::Console::new(),
+            console_touch: None,
+            #[cfg(not(target_os = "android"))]
+            console_wheel: 0.0,
+        }
+    }
+
+    /// Колесо мыши над открытой консолью листает скроллбек вывода.
+    #[cfg(not(target_os = "android"))]
+    fn handle_console_wheel(&mut self, delta: MouseScrollDelta) {
+        let lines = match delta {
+            MouseScrollDelta::LineDelta(_, y) => y,
+            MouseScrollDelta::PixelDelta(pos) => pos.y as f32 / 40.0,
+        };
+        self.console_wheel += lines;
+        while self.console_wheel >= 1.0 {
+            self.console_wheel -= 1.0;
+            self.console.scroll_output_up();
+        }
+        while self.console_wheel <= -1.0 {
+            self.console_wheel += 1.0;
+            self.console.scroll_output_down();
+        }
+    }
+
+    /// Тач-свайп по консоли: в поле ввода — история команд, выше — вывод.
+    fn handle_console_touch(&mut self, touch: &Touch) {
+        // Порог в физических пикселях: один «шаг» на каждые ~48 px свайпа.
+        const STEP_PX: f32 = 48.0;
+        match touch.phase {
+            TouchPhase::Started => {
+                if self.console_touch.is_some() {
+                    return;
+                }
+                let Some(window) = self.window else { return };
+                let size = window.inner_size();
+                let window_size = (size.width as f32, size.height as f32);
+                let (wx, wy) = cys_game::ui::system::ndc_to_ui(
+                    touch.location.x as f32,
+                    touch.location.y as f32,
+                    window_size,
+                );
+                let Some(zone) = self.console.touch_zone(wx, wy) else {
+                    return;
+                };
+                self.console_touch = Some(ConsoleTouch {
+                    id: touch.id,
+                    last_y: touch.location.y as f32,
+                    accum: 0.0,
+                    zone,
+                });
+            }
+            TouchPhase::Moved => {
+                let (zone, steps) = {
+                    let Some(gesture) = self.console_touch.as_mut() else {
+                        return;
+                    };
+                    if gesture.id != touch.id {
+                        return;
+                    }
+                    let y = touch.location.y as f32;
+                    gesture.accum += y - gesture.last_y;
+                    gesture.last_y = y;
+                    let mut steps = 0i32;
+                    while gesture.accum >= STEP_PX {
+                        gesture.accum -= STEP_PX;
+                        steps += 1;
+                    }
+                    while gesture.accum <= -STEP_PX {
+                        gesture.accum += STEP_PX;
+                        steps -= 1;
+                    }
+                    (gesture.zone, steps)
+                };
+                // Палец вниз тянет содержимое вниз — показываем более старые
+                // строки/команды, палец вверх — более новые.
+                for _ in 0..steps.unsigned_abs() {
+                    match (zone, steps > 0) {
+                        (cys_game::ui::console::TouchZone::History, true) => {
+                            self.console.history_prev()
+                        }
+                        (cys_game::ui::console::TouchZone::History, false) => {
+                            self.console.history_next()
+                        }
+                        (cys_game::ui::console::TouchZone::Output, true) => {
+                            self.console.scroll_output_up()
+                        }
+                        (cys_game::ui::console::TouchZone::Output, false) => {
+                            self.console.scroll_output_down()
+                        }
+                    }
+                }
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                if self.console_touch.as_ref().map(|g| g.id) == Some(touch.id) {
+                    self.console_touch = None;
+                }
+            }
         }
     }
 
@@ -451,6 +562,75 @@ impl ApplicationHandler for App {
         {
             self.console.close(&mut self.scene_manager.ecs);
             return;
+        }
+
+        if self.console.open {
+            if let WindowEvent::Touch(touch) = &event {
+                self.handle_console_touch(touch);
+                return;
+            }
+        }
+
+        #[cfg(not(target_os = "android"))]
+        if self.console.open {
+            if let WindowEvent::MouseWheel { delta, .. } = &event {
+                self.handle_console_wheel(*delta);
+                return;
+            }
+            let handled = match &event {
+                WindowEvent::KeyboardInput {
+                    event:
+                        KeyEvent {
+                            state: ElementState::Pressed,
+                            physical_key: PhysicalKey::Code(KeyCode::ArrowUp),
+                            ..
+                        },
+                    ..
+                } => {
+                    self.console.history_prev();
+                    true
+                }
+                WindowEvent::KeyboardInput {
+                    event:
+                        KeyEvent {
+                            state: ElementState::Pressed,
+                            physical_key: PhysicalKey::Code(KeyCode::ArrowDown),
+                            ..
+                        },
+                    ..
+                } => {
+                    self.console.history_next();
+                    true
+                }
+                WindowEvent::KeyboardInput {
+                    event:
+                        KeyEvent {
+                            state: ElementState::Pressed,
+                            physical_key: PhysicalKey::Code(KeyCode::PageUp),
+                            ..
+                        },
+                    ..
+                } => {
+                    self.console.scroll_output_up();
+                    true
+                }
+                WindowEvent::KeyboardInput {
+                    event:
+                        KeyEvent {
+                            state: ElementState::Pressed,
+                            physical_key: PhysicalKey::Code(KeyCode::PageDown),
+                            ..
+                        },
+                    ..
+                } => {
+                    self.console.scroll_output_down();
+                    true
+                }
+                _ => false,
+            };
+            if handled {
+                return;
+            }
         }
 
         #[cfg(not(target_os = "android"))]

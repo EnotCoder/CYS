@@ -27,6 +27,8 @@ pub struct Console {
     // Сколько строк вывода прокручено вверх (0 — показываются последние).
     scroll: usize,
     bg: Option<Entity>,
+    scroll_up: Option<Entity>,
+    scroll_down: Option<Entity>,
     input_text: Option<Entity>,
     input_key: Option<u64>,
     output_text: Vec<Option<Entity>>,
@@ -50,8 +52,14 @@ impl Console {
     const OUTPUT_HISTORY_MAX: usize = 200;
     // Верхняя граница зоны ввода для свайпа: ниже неё листается история команд.
     const INPUT_ZONE_TOP: f32 = 1.75;
+    // Кнопки прокрутки вывода у правого края панели (для тач-экранов).
+    const SCROLL_BTN_X: f32 = -2.6;
+    const SCROLL_UP_Y: f32 = 3.85;
+    const SCROLL_DOWN_Y: f32 = 2.35;
+    const SCROLL_BTN_SIZE: f32 = 0.5;
     const TEXT_LEFT: f32 = -7.4;
-    const TEXT_MAX_W: f32 = 5.0;
+    // Оставляем место справа под кнопки прокрутки.
+    const TEXT_MAX_W: f32 = 4.5;
 
     pub fn new() -> Self {
         Self {
@@ -63,6 +71,8 @@ impl Console {
             history_draft: String::new(),
             scroll: 0,
             bg: None,
+            scroll_up: None,
+            scroll_down: None,
             input_text: None,
             input_key: None,
             output_text: Vec::new(),
@@ -93,6 +103,8 @@ impl Console {
 
     pub fn invalidate(&mut self) {
         self.bg = None;
+        self.scroll_up = None;
+        self.scroll_down = None;
         self.input_text = None;
         self.input_key = None;
         self.output_text.clear();
@@ -105,6 +117,8 @@ impl Console {
             self.invalidate();
         } else {
             self.bg = None;
+            self.scroll_up = None;
+            self.scroll_down = None;
             self.input_text = None;
             self.input_key = None;
             self.output_text.clear();
@@ -114,6 +128,12 @@ impl Console {
 
     fn destroy_entities(&mut self, ecs: &mut EcsAdapter) {
         if let Some(e) = self.bg.take() {
+            ecs.delete_entity(e);
+        }
+        if let Some(e) = self.scroll_up.take() {
+            ecs.delete_entity(e);
+        }
+        if let Some(e) = self.scroll_down.take() {
             ecs.delete_entity(e);
         }
         Self::remove_text_slot(ecs, &mut self.input_text, &mut self.input_key);
@@ -148,6 +168,35 @@ impl Console {
                 }
             }
         }
+    }
+
+    fn add_scroll_button(
+        ecs: &mut EcsAdapter,
+        y: f32,
+        angle: f32,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> Entity {
+        let entity = ecs.add_ui_sized(
+            Self::SCROLL_BTN_X,
+            y,
+            Self::SCROLL_BTN_SIZE,
+            Self::SCROLL_BTN_SIZE,
+            "assets/tex/ui/mini_icons/next_right.png",
+            device,
+            queue,
+        );
+        ecs.update_transform_z(entity, Z_UI_DIALOG_TEXT);
+        ecs.world
+            .write_storage::<crate::ecs::components::Rotation>()
+            .insert(
+                entity,
+                crate::ecs::components::Rotation {
+                    rotation: [0.0, 0.0, angle],
+                },
+            )
+            .ok();
+        entity
     }
 
     /// Добавляет строку в скроллбек вывода.
@@ -207,6 +256,25 @@ impl Console {
             Some(TouchZone::History)
         } else {
             Some(TouchZone::Output)
+        }
+    }
+
+    fn hit_button(wx: f32, wy: f32, cx: f32, cy: f32) -> bool {
+        (wx - cx).abs() <= Self::SCROLL_BTN_SIZE / 2.0
+            && (wy - cy).abs() <= Self::SCROLL_BTN_SIZE / 2.0
+    }
+
+    /// Тап/клик по кнопкам прокрутки в панели. Возвращает true, если нажатие
+    /// пришлось на кнопку (тогда его не нужно трактовать как свайп/клик сцены).
+    pub fn tap_scroll_button(&mut self, wx: f32, wy: f32) -> bool {
+        if Self::hit_button(wx, wy, Self::SCROLL_BTN_X, Self::SCROLL_UP_Y) {
+            self.scroll_output_up();
+            true
+        } else if Self::hit_button(wx, wy, Self::SCROLL_BTN_X, Self::SCROLL_DOWN_Y) {
+            self.scroll_output_down();
+            true
+        } else {
+            false
         }
     }
 
@@ -394,6 +462,24 @@ impl Console {
             );
             ecs.update_transform_z(bg, Z_UI_DIALOG);
             self.bg = Some(bg);
+
+            // Кнопки прокрутки: стрелка next_right поворачивается вверх/вниз.
+            let up = Self::add_scroll_button(
+                ecs,
+                Self::SCROLL_UP_Y,
+                std::f32::consts::FRAC_PI_2,
+                device,
+                queue,
+            );
+            let down = Self::add_scroll_button(
+                ecs,
+                Self::SCROLL_DOWN_Y,
+                -std::f32::consts::FRAC_PI_2,
+                device,
+                queue,
+            );
+            self.scroll_up = Some(up);
+            self.scroll_down = Some(down);
             self.dirty = true;
         }
 
@@ -401,6 +487,15 @@ impl Console {
             return;
         }
         self.dirty = false;
+
+        // Кнопка гаснет, когда прокручивать больше некуда.
+        let max_scroll = self.output.len().saturating_sub(Self::MAX_OUTPUT_LINES);
+        if let Some(e) = self.scroll_up {
+            ecs.update_sprite_alpha(e, if self.scroll < max_scroll { 1.0 } else { 0.35 });
+        }
+        if let Some(e) = self.scroll_down {
+            ecs.update_sprite_alpha(e, if self.scroll > 0 { 1.0 } else { 0.35 });
+        }
 
         let input_line = format!("> {}_", self.input);
         let (iw, _) =
@@ -590,6 +685,23 @@ mod tests {
     }
 
     #[test]
+    fn scroll_buttons_tap_scrolls_output() {
+        let mut c = Console::new();
+        c.print_lines(&["1", "2", "3", "4", "5", "6"]);
+
+        assert!(c.tap_scroll_button(Console::SCROLL_BTN_X, Console::SCROLL_UP_Y));
+        assert_eq!(c.scroll, 1);
+        assert!(c.tap_scroll_button(Console::SCROLL_BTN_X, Console::SCROLL_UP_Y));
+        assert!(c.tap_scroll_button(Console::SCROLL_BTN_X, Console::SCROLL_UP_Y));
+        assert_eq!(c.scroll, 2);
+
+        assert!(!c.tap_scroll_button(Console::X, Console::Y));
+
+        assert!(c.tap_scroll_button(Console::SCROLL_BTN_X, Console::SCROLL_DOWN_Y));
+        assert_eq!(c.scroll, 1);
+    }
+
+    #[test]
     fn output_lines_fit_without_overlap() {
         let mut renderer =
             crate::ui::text_renderer::TextRenderer::new("assets/font.otf");
@@ -610,5 +722,17 @@ mod tests {
                 + half
                 <= top
         );
+
+        // Кнопки прокрутки не должны перекрывать текст и вылезать за панель.
+        assert!(
+            Console::SCROLL_BTN_X - Console::SCROLL_BTN_SIZE / 2.0
+                >= Console::TEXT_LEFT + Console::TEXT_MAX_W
+        );
+        assert!(
+            Console::SCROLL_BTN_X + Console::SCROLL_BTN_SIZE / 2.0
+                <= Console::X + Console::W / 2.0
+        );
+        assert!(Console::SCROLL_UP_Y + Console::SCROLL_BTN_SIZE / 2.0 <= top);
+        assert!(Console::SCROLL_DOWN_Y - Console::SCROLL_BTN_SIZE / 2.0 >= bottom);
     }
 }

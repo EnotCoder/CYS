@@ -28,7 +28,7 @@ use winit::event_loop::{ActiveEventLoop, EventLoop};
 use winit::window::{Window, WindowId};
 #[cfg(not(target_os = "android"))]
 use winit::{
-    event::{ElementState, KeyEvent},
+    event::{ElementState, KeyEvent, MouseButton},
     keyboard::{KeyCode, PhysicalKey},
     window::Fullscreen,
 };
@@ -141,6 +141,10 @@ impl App {
                     touch.location.y as f32,
                     window_size,
                 );
+                // Тап по кнопке-стрелке прокручивает вывод и не начинает свайп.
+                if self.console.tap_scroll_button(wx, wy) {
+                    return;
+                }
                 let Some(zone) = self.console.touch_zone(wx, wy) else {
                     return;
                 };
@@ -576,6 +580,25 @@ impl ApplicationHandler for App {
             if let WindowEvent::MouseWheel { delta, .. } = &event {
                 self.handle_console_wheel(*delta);
                 return;
+            }
+            // Клик мышью по стрелкам прокрутки в панели консоли.
+            if matches!(
+                &event,
+                WindowEvent::MouseInput {
+                    state: ElementState::Pressed,
+                    button: MouseButton::Left,
+                    ..
+                }
+            ) {
+                if let (Some((mx, my)), Some(window)) = (self.input.cursor(), self.window) {
+                    let size = window.inner_size();
+                    let window_size = (size.width as f32, size.height as f32);
+                    let (wx, wy) =
+                        cys_game::ui::system::ndc_to_ui(mx, my, window_size);
+                    if self.console.tap_scroll_button(wx, wy) {
+                        return;
+                    }
+                }
             }
             let handled = match &event {
                 WindowEvent::KeyboardInput {

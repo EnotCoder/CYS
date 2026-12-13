@@ -415,9 +415,17 @@ impl Console {
             self.print("usage: give <amount> <food|money>".to_string());
             return;
         }
-        let amount: i32 = match parts[1].parse() {
+        let amount = match parse_give_amount(parts[1]) {
             Ok(n) => n,
-            Err(_) => {
+            Err(GiveAmountError::NotPositive) => {
+                self.print("amount must be positive".to_string());
+                return;
+            }
+            Err(GiveAmountError::TooLarge) => {
+                self.print(format!("amount too large: {}", parts[1]));
+                return;
+            }
+            Err(GiveAmountError::Invalid) => {
                 self.print("usage: give <amount> <food|money>".to_string());
                 return;
             }
@@ -425,12 +433,12 @@ impl Console {
         match parts[2] {
             "money" => {
                 let mut money = ecs.world.write_resource::<crate::ecs::components::Money>();
-                money.0 += amount;
+                money.0 = money.0.saturating_add(amount);
                 self.print(format!("money + {}", amount));
             }
             "food" => {
                 let mut food = ecs.world.write_resource::<crate::ecs::components::TotalFood>();
-                food.0 += amount;
+                food.0 = food.0.saturating_add(amount);
                 self.print(format!("food + {}", amount));
             }
             other => {
@@ -586,9 +594,28 @@ fn parse_time(value: &str) -> Option<(u8, u8)> {
     }
 }
 
+/// Причина отказа для `give <amount>`; сумма всегда должна быть положительной.
+#[derive(Debug, PartialEq, Eq)]
+enum GiveAmountError {
+    NotPositive,
+    TooLarge,
+    Invalid,
+}
+
+fn parse_give_amount(value: &str) -> Result<i32, GiveAmountError> {
+    match value.parse::<i64>() {
+        Ok(n) if n <= 0 => Err(GiveAmountError::NotPositive),
+        Ok(n) if n > i32::MAX as i64 => Err(GiveAmountError::TooLarge),
+        Ok(n) => Ok(n as i32),
+        Err(_) => Err(GiveAmountError::Invalid),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{is_time_format, parse_time, Console, TouchZone};
+    use super::{
+        is_time_format, parse_give_amount, parse_time, Console, GiveAmountError, TouchZone,
+    };
 
     #[test]
     fn parse_time_accepts_valid_clock_values() {
@@ -607,6 +634,24 @@ mod tests {
 
         assert!(is_time_format("12:00"));
         assert!(!is_time_format("12-00"));
+    }
+
+    #[test]
+    fn parse_give_amount_requires_positive_fitting_value() {
+        assert_eq!(parse_give_amount("5"), Ok(5));
+        assert_eq!(parse_give_amount("1"), Ok(1));
+        assert_eq!(parse_give_amount("0"), Err(GiveAmountError::NotPositive));
+        assert_eq!(parse_give_amount("-1"), Err(GiveAmountError::NotPositive));
+        assert_eq!(
+            parse_give_amount("-2147483648"),
+            Err(GiveAmountError::NotPositive)
+        );
+        assert_eq!(
+            parse_give_amount("2147483648"),
+            Err(GiveAmountError::TooLarge)
+        );
+        assert_eq!(parse_give_amount("12.5"), Err(GiveAmountError::Invalid));
+        assert_eq!(parse_give_amount("abc"), Err(GiveAmountError::Invalid));
     }
 
     #[test]

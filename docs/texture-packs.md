@@ -14,11 +14,10 @@ checkout), so custom packs can be added without modifying an installed build.
 A pack placed in `assets/texture_pack/` before packaging is available on both
 platforms.
 
-One bundled example ships as `assets/texture_pack/neon/` (**Neon Nights**): it
-re-colors the map, box/rack/cassa/candies/arcade, Bob and part of the UI, ships
-dedicated stretch-friendly neon button and scrollbar textures, and sets the
-arcade and Bob animations to 6 fps. Select it in Settings; the default selection
-stays Vanilla.
+One bundled example ships as `assets/texture_pack/new_year/` (**New Year**): it
+re-colors Bob, the box, rack, cassa, candies and arcade machine, and sets the
+arcade animation to 6 fps. Select it in Settings; the default selection stays
+Vanilla.
 
 Each immediate subdirectory is a pack **id** when it contains either a
 `textures/` directory or a `pack.json` file. Dots at the start of a name are
@@ -194,6 +193,7 @@ objects, money and the current level are untouched by a pack switch.
   inside an atlas.
 - Gameplay timings (door, rent, day/night) are unchanged; only animation `fps`
   is pack-controlled, and not for `box`/`rack`.
-- Android packs must be included in the APK at build time.
+- Android packs must be included in the APK at build time; packs copied into the
+  app's internal storage are read as well.
 - Only the pack `name` is displayed; the other metadata fields are stored for
   future UI work.

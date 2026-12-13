@@ -26,10 +26,14 @@ mod **id**. Seven bundled examples ship in `assets/mods/`:
 | `long_day` | Longer day/night cycle with logged phase changes | disabled |
 | `neon_box` | New `neon_box` item with its own texture and icon | disabled |
 
-The first two manifests have `"use": true`; the added examples use
-`"use": false`, so vanilla balance stays untouched until they are enabled.
+The `big_shop`, `double_money` and `neon_box` manifests have `"use": true`; the
+other examples use `"use": false`, so vanilla balance stays untouched until they
+are enabled.
 Desktop also scans mods under the user data directory, and the list is
-rescanned when the **Mods** window opens. Android mods require an APK rebuild.
+rescanned when the **Mods** window opens. Mods added to `assets/mods/` are
+bundled into the APK by the next Android build; the build script refreshes the
+folder `index.txt` so they show up in the Mods window. Content copied into the
+app's internal storage (`<internal data>/assets/mods/`) is also read and listed.
 
 ## Layout
 
@@ -173,7 +177,7 @@ under `mods`:
   "zoom_speed": 0.1,
   "music": true,
   "sfx": true,
-  "texture_pack": "neon",
+  "texture_pack": "new_year",
   "shader": null,
   "mods": ["double_money", "big_shop"]
 }

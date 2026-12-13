@@ -197,7 +197,7 @@ save.
   "zoom_speed": 0.08955699,
   "music": true,
   "sfx": true,
-  "texture_pack": "neon",
+  "texture_pack": "new_year",
   "shader": "crt",
   "mods": ["double_money", "big_shop"]
 }

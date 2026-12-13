@@ -29,7 +29,8 @@ assets/shaders/
 The repository includes a ready-made `warm/` pack named **Comics**, with bold
 colours and posterized shading, and a `retro/` pack. The list is rescanned when
 Settings opens, so a folder added while the game is running appears without a
-restart. Android packs must be present in `assets/shaders/` at build time.
+restart. Android packs must be present in `assets/shaders/` at build time;
+shaders copied into the app's internal storage are read as well.
 
 ## Manifest
 

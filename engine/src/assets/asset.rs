@@ -24,6 +24,15 @@ use std::sync::OnceLock;
 #[cfg(target_os = "android")]
 use android_activity::AndroidApp;
 
+/// Файлы-индексы, перечисляющие содержимое папки в APK. aapt2 при упаковке
+/// пропускает имена, начинающиеся с точки, поэтому основной индекс —
+/// `index.txt`, а `.index` читается для совместимости.
+const INDEX_FILES: [&str; 2] = ["index.txt", ".index"];
+
+fn is_index_file(name: &str) -> bool {
+    INDEX_FILES.contains(&name)
+}
+
 /// Глобальная ссылка на AndroidApp, устанавливается в android_main.
 #[cfg(target_os = "android")]
 static ANDROID_APP: OnceLock<AndroidApp> = OnceLock::new();
@@ -179,6 +188,12 @@ pub fn load_bytes(path: &str) -> std::io::Result<Vec<u8>> {
                 asset.read_to_end(&mut buf)?;
                 return Ok(buf);
             }
+            // Пользовательские копии во внутренней памяти приложения
+            // (например, загруженные с ПК через adb) дополняют APK.
+            let user = user_path(path);
+            if user.is_file() {
+                return std::fs::read(user);
+            }
             return Err(std::io::Error::new(
                 std::io::ErrorKind::NotFound,
                 format!("asset not found: {effective_path} (original: {path})"),
@@ -256,6 +271,11 @@ pub fn list_dir(dir: &str) -> Vec<String> {
     {
         if let Some(app) = ANDROID_APP.get() {
             let mut names = Vec::new();
+            let mut push = |name: String| {
+                if !is_index_file(&name) && !names.contains(&name) {
+                    names.push(name);
+                }
+            };
             let effective_dir = if dir.starts_with("assets/") {
                 &dir[7..]
             } else {
@@ -264,25 +284,20 @@ pub fn list_dir(dir: &str) -> Vec<String> {
             if let Ok(cdir) = CString::new(effective_dir) {
                 if let Some(asset_dir) = app.asset_manager().open_dir(&cdir) {
                     for cstr in asset_dir {
-                        let name = cstr.to_string_lossy().into_owned();
-                        if name != ".index" && !names.contains(&name) {
-                            names.push(name);
-                        }
+                        push(cstr.to_string_lossy().into_owned());
                     }
                 }
             }
             // AAssetDir перечисляет только файлы, поэтому bundled-подкаталоги
-            // (моды/паки/шейдеры) берём из .index рядом с каталогом.
-            let index_path = format!("{}/.index", dir.trim_end_matches('/'));
-            if let Ok(text) = load_string(&index_path) {
-                for line in text.lines() {
-                    let name = line.trim();
-                    if !name.is_empty()
-                        && !name.starts_with('#')
-                        && name != ".index"
-                        && !names.contains(&name.to_string())
-                    {
-                        names.push(name.to_string());
+            // (моды/паки/шейдеры) берём из индекса рядом с каталогом.
+            for index in INDEX_FILES {
+                let index_path = format!("{}/{}", dir.trim_end_matches('/'), index);
+                if let Ok(text) = load_string(&index_path) {
+                    for line in text.lines() {
+                        let name = line.trim();
+                        if !name.is_empty() && !name.starts_with('#') {
+                            push(name.to_string());
+                        }
                     }
                 }
             }
@@ -290,9 +305,7 @@ pub fn list_dir(dir: &str) -> Vec<String> {
             if let Ok(entries) = std::fs::read_dir(user_path(dir)) {
                 for entry in entries.flatten() {
                     if let Ok(name) = entry.file_name().into_string() {
-                        if name != ".index" && !names.contains(&name) {
-                            names.push(name);
-                        }
+                        push(name);
                     }
                 }
             }
@@ -314,7 +327,7 @@ pub fn list_dir(dir: &str) -> Vec<String> {
             if let Ok(entries) = std::fs::read_dir(candidate) {
                 for entry in entries.flatten() {
                     if let Ok(name) = entry.file_name().into_string() {
-                        if !names.contains(&name) {
+                        if !names.contains(&name) && !is_index_file(&name) {
                             names.push(name);
                         }
                     }

@@ -84,7 +84,7 @@ The manifest contains the `cargo-apk` metadata:
 Build:
 
 ```sh
-cargo apk build --release -p cys
+cargo apk build --release -p cys --lib
 ```
 
 Signing uses `release.keystore` (alias `cys-alias`). The keystore is listed in
@@ -93,8 +93,17 @@ the placeholder values before publishing a build.
 
 On Android the entry point is `android_main` in `app/src/android.rs`, which
 calls `cys::run()` and sets up the JNI `EditText` used for world names. Build the
-app package explicitly: `cargo apk build --release -p cys`. The
-system Back button is treated as `Esc`: close a panel, or open settings/pause.
+app package explicitly: `cargo apk build --release -p cys --lib`. The package also
+ships a desktop `cys` binary; `--lib` builds just the Android `cdylib`.
+
+The build script regenerates `index.txt` in every folder with subfolders
+under `assets/mods/`, `assets/shaders/` and `assets/texture_pack/` for Android,
+because `AAssetDir` lists only files and the APK packer drops dot-files. This keeps every bundled
+mod, texture pack and shader visible on the phone. A universal APK targeting
+both `aarch64-linux-android` and `x86_64-linux-android` goes to
+`target/release/apk/`; the full build and install recipe is in
+[packaging.md](packaging.md). The system Back button is treated as `Esc`:
+close a panel, or open settings/pause.
 
 ## Runtime configuration
 

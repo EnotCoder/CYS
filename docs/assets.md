@@ -5,8 +5,16 @@ files and 27 OGG files at the time of writing, all addressed by paths that start
 with `assets/`, for example `assets/tex/decor/regular/rack/rack_0.png`.
 
 On Android these paths are packed into the APK; `core::asset::load_bytes`
-strips the `assets/` prefix before asking `AAssetManager`. Never build a path
+strips the `assets/` prefix before asking `AAssetManager`, then falls back to
+the app's internal storage so files copied there also load. Never build a path
 from `std::env` or an absolute location — always go through `core::asset`.
+
+`AAssetDir` lists only files, and APK packers drop names starting with a dot.
+The `cys` build script therefore regenerates `index.txt` in every folder that
+contains subfolders under `assets/mods/`, `assets/shaders/` and
+`assets/texture_pack/` whenever the Android target is built; `core::asset::list_dir` reads those indexes so the
+bundled subfolders appear in the Mods and Settings lists. Custom content copied
+into internal storage is listed and loaded without a rebuild.
 
 ## Tree
 

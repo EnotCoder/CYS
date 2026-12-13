@@ -1,7 +1,8 @@
+README.md
 big_shop
+budget_store
 double_money
 happy_hour
-swift_shoppers
-budget_store
 long_day
 neon_box
+swift_shoppers

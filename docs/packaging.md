@@ -1,6 +1,6 @@
 # Packaging
 
-CYS ships as five artifacts, all built locally from the same source tree:
+CYS ships as six artifacts, all built locally from the same source tree:
 
 | Artifact | Built by | Target |
 |---|---|---|
@@ -9,6 +9,7 @@ CYS ships as five artifacts, all built locally from the same source tree:
 | `cys_<version>_<arch>.deb` | `cargo deb` via the same script | Debian / Ubuntu |
 | `CYS-<version>-<arch>.AppImage` | `build/linux/build-appimage.sh` | portable Linux executable |
 | `CYS-<version>-setup.exe` | `build/windows/build.ps1` + Inno Setup 6 | Windows 10/11 |
+| `cys-<version>.apk` | `cargo apk build --release -p cys --lib` | Android 8.0+ (arm64-v8a, x86_64) |
 
 The release itself is published manually: attach these files to a GitHub
 release (or any file host) and give users the direct download links.
@@ -129,6 +130,31 @@ The installer uses `PrivilegesRequired=lowest`, installs to
 shortcut, a license page and a normal uninstaller. `build/icons/app.ico` is
 used for both the installer and the game executable. Saves and settings go
 to `%APPDATA%\CYS\data`, so uninstalling keeps them.
+
+## Android APK
+
+`app/Cargo.toml` contains the `cargo-apk` metadata: package
+`ru.enotcoder.createshop`, targets `aarch64-linux-android` and
+`x86_64-linux-android`, and the whole `assets/` tree (mods, texture packs and
+shaders included). Install the Android SDK and NDK, then build:
+
+```sh
+export ANDROID_HOME="$HOME/Documents/Android/android-sdk"
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/<version>"
+cargo apk build --release -p cys --lib
+```
+
+For the Android target the build script regenerates `index.txt` in every folder
+with subfolders under `assets/mods/`, `assets/shaders/` and
+`assets/texture_pack/`. `AAssetDir`
+lists only files and APK packers drop dot-files, so these indexes are what makes
+the bundled subfolders appear in the Mods and Settings lists on the phone.
+
+The universal APK lands in `target/release/apk/`. Install it over the old build
+with `adb install -r target/release/apk/<name>.apk`; saves are kept in the app's
+internal storage. Extra mods, packs or shaders copied into
+`<internal data>/assets/{mods,shaders,texture_pack}/` are read and listed too,
+which is handy for debug builds without repacking the APK.
 
 ## Publishing a release
 

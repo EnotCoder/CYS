@@ -629,6 +629,8 @@ impl Scene for GameScene {
         self.particles.reset(ecs);
         self.tutorial = tutorial::Tutorial::new();
         self.tutorial_shown = false;
+        self.peter_deal_paid = false;
+        self.peter_deal = None;
         crate::audio::stop_ambient();
         let season = *ecs.world.read_resource::<crate::ecs::components::Season>();
         self.weather.selected = season;

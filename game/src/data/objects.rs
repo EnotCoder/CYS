@@ -102,7 +102,7 @@ fn shop_fixed_defs() -> Vec<ObjectDef> {
             texture: TEX_PETER.to_string(),
             frame: [0, 0],
             atlas: [1, 1],
-            offset: [0.0, 0.0],
+            offset: [0.0, 0.5],
             z: Z_NPC,
             is_carpet: false,
             is_light: false,
@@ -205,7 +205,21 @@ pub fn spawn_fixed(ecs: &mut EcsAdapter, name: &str, x: i32, y: i32) -> Option<O
 
 pub fn spawn_level_objects(ecs: &mut EcsAdapter) {
     for def in shop_fixed_defs() {
-        spawn_fixed(ecs, &def.name, def.pos[0], def.pos[1]);
+        let handle = spawn_fixed(ecs, &def.name, def.pos[0], def.pos[1]);
+        if def.name == FIXED_PETER {
+            if let Some(handle) = handle {
+                let entity = {
+                    let groups = ecs.world.read_resource::<GroupInfoResource>();
+                    groups
+                        .groups
+                        .get(&handle.group_id())
+                        .and_then(|g| g.entities.first().copied())
+                };
+                if let Some(entity) = entity {
+                    ecs.update_sprite_scale(entity, crate::core::constants::NPC_SCALE);
+                }
+            }
+        }
     }
     let on = ecs
         .world

@@ -128,8 +128,8 @@ pub const TEX_MARK_WALK_2: &str = "assets/tex/characters/mark_salesman/mark_walk
 // === Питер (конкурент) ===
 // Стоит у синего магазина слева и предлагает выкупить его бизнес.
 pub const TEX_PETER: &str = "assets/tex/characters/peter_businessman/peter.png";
-pub const PETER_X: i32 = -15;
-pub const PETER_Y: i32 = -6;
+pub const PETER_X: i32 = -16;
+pub const PETER_Y: i32 = -7;
 /// Точка у двери синего магазина конкурента: сюда уходят "потерянные" покупатели.
 pub const RIVAL_SHOP_X: i32 = -20;
 pub const RIVAL_SHOP_Y: i32 = -7;

@@ -3,8 +3,9 @@
 
 use crate::core::constants::{
     BASEMENT_LAMP_X, BASEMENT_LAMP_Y, DOOR_QUAD_X_SCALE, DOOR_QUAD_Y_OFFSET, DOOR_TEX_CLOSED,
-    DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN, POWER_PLANT_SIZE, POWER_PLANT_TEX_OFF,
-    POWER_PLANT_TEX_ON, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN, Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT,
+    DOOR_X_MAX, DOOR_X_MIN, DOOR_Y_MAX, DOOR_Y_MIN, PETER_X, PETER_Y, POWER_PLANT_SIZE,
+    POWER_PLANT_TEX_OFF, POWER_PLANT_TEX_ON, POWER_PLANT_X_MIN, POWER_PLANT_Y_MIN, TEX_PETER,
+    Z_CARPET, Z_DECOR, Z_DOOR, Z_LIGHT, Z_NPC,
 };
 use crate::data::map::door_texture_for_step;
 use crate::ecs::components::SpriteComponent;
@@ -15,12 +16,14 @@ use specs::WorldExt;
 pub const FIXED_BASEMENT_LAMP: &str = "basement_lamp";
 pub const FIXED_DOOR_SHOP: &str = "door_shop";
 pub const FIXED_POWER_PLANT: &str = "power_plant";
+pub const FIXED_PETER: &str = "peter_businessman";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ClickResult {
     None,
     Highlight,
     SwitchLevel,
+    PeterDeal,
 }
 
 impl From<ClickResult> for i32 {
@@ -29,6 +32,7 @@ impl From<ClickResult> for i32 {
             ClickResult::None => 0,
             ClickResult::Highlight => 1,
             ClickResult::SwitchLevel => 2,
+            ClickResult::PeterDeal => 3,
         }
     }
 }
@@ -84,6 +88,22 @@ fn shop_fixed_defs() -> Vec<ObjectDef> {
             atlas: [1, 1],
             offset: [0.0, 0.0],
             z: Z_DECOR,
+            is_carpet: false,
+            is_light: false,
+            animated: false,
+            frame_paths: Vec::new(),
+        },
+        ObjectDef {
+            name: FIXED_PETER.to_string(),
+            origin: ObjectOrigin::Level,
+            rules: ObjectRules::fixed(),
+            pos: [PETER_X, PETER_Y],
+            size: [1, 1],
+            texture: TEX_PETER.to_string(),
+            frame: [0, 0],
+            atlas: [1, 1],
+            offset: [0.0, 0.0],
+            z: Z_NPC,
             is_carpet: false,
             is_light: false,
             animated: false,
@@ -235,6 +255,7 @@ pub fn click(ecs: &mut EcsAdapter, x: i32, y: i32) -> ClickResult {
                 .get(&handle.group_id())
                 .cloned();
             match group {
+                Some(group) if group.name == FIXED_PETER => ClickResult::PeterDeal,
                 // Переключатель питания не должен включать пасхалку подсветки.
                 Some(group) if group.name == FIXED_POWER_PLANT => ClickResult::None,
                 Some(group) if group.origin == ObjectOrigin::Level => ClickResult::Highlight,

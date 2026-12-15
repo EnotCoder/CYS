@@ -31,6 +31,7 @@ enum ShopperState {
     AtArcade,
     GoingToStreetIceCream,
     AtStreetIceCream,
+    GoingToRival,
 }
 
 pub struct ShopperNpc {
@@ -61,9 +62,85 @@ pub struct ShopperNpc {
     idle_timer: f64,
     alpha: f32,
     despawning: bool,
+    /// Уходит к конкуренту (синему магазину) и пропадает перед дверью.
+    going_to_rival: bool,
 }
 
 impl ShopperNpc {
+    pub fn spawn_rival(
+        ecs: &mut EcsAdapter,
+        walkable: &HashSet<Node>,
+        spawn_pos: Node,
+        rival_pos: Node,
+        tex_idle: &'static str,
+        tex_walk_1: &'static str,
+        tex_walk_2: &'static str,
+    ) -> Option<Self> {
+        let path = find_path(walkable, spawn_pos, rival_pos)?;
+        let npc_id = if tex_idle.contains("mark") {
+            "mark"
+        } else if tex_idle.contains("bob") {
+            "bob"
+        } else if tex_idle.contains("player") {
+            "player"
+        } else {
+            "sasha"
+        };
+        let (idle, walk, fps_override) =
+            crate::core::texture_pack::npc_textures(npc_id, tex_idle, tex_walk_1, tex_walk_2);
+        let (sx, sy) = spawn_pos.to_world();
+        let sy = sy + 0.5;
+        let entity = crate::ecs::factory::create_sprite(
+            &mut ecs.world,
+            sx,
+            sy,
+            Z_NPC,
+            &idle[0],
+            [0, 0],
+            [1, 1],
+            NPC_SCALE,
+            0.0,
+        );
+        ecs.world
+            .write_storage::<crate::Rotation>()
+            .insert(entity, crate::Rotation { rotation: [0.0; 3] })
+            .ok();
+        ecs.world
+            .write_storage::<crate::ecs::components::ShopperTag>()
+            .insert(entity, crate::ecs::components::ShopperTag)
+            .ok();
+        Some(ShopperNpc {
+            entity,
+            pos: (sx, sy),
+            path,
+            path_index: 1,
+            state: ShopperState::GoingToRival,
+            state_timer: 0.0,
+            rack_pos: rival_pos,
+            cassa_pos: rival_pos,
+            candy_pos: None,
+            arcade_pos: None,
+            street_ice_cream_pos: None,
+            spot: None,
+            spot_reserved: false,
+            spawn_world: (sx, sy),
+            exit_target: Some(rival_pos.to_world()),
+            exiting: true,
+            food_taken: false,
+            walk_timer: 0.0,
+            walk_frame: 0,
+            tex_idle: idle,
+            tex_walk: walk,
+            npc_id: npc_id.to_string(),
+            fps_override,
+            idle_frame: 0,
+            idle_timer: 0.0,
+            alpha: 0.0,
+            despawning: false,
+            going_to_rival: true,
+        })
+    }
+
     pub fn spawn(
         ecs: &mut EcsAdapter,
         walkable: &HashSet<Node>,
@@ -139,6 +216,7 @@ impl ShopperNpc {
             idle_timer: 0.0,
             alpha: 0.0,
             despawning: false,
+            going_to_rival: false,
         })
     }
 
@@ -172,6 +250,10 @@ impl ShopperNpc {
                 | ShopperState::AtArcade
                 | ShopperState::AtStreetIceCream
         )
+    }
+
+    pub fn is_rival_visitor(&self) -> bool {
+        self.going_to_rival
     }
 
     /// Кадры idle из пака могут быть набором файлов — крутим их с тем же fps.
@@ -232,6 +314,7 @@ impl ShopperNpc {
             ShopperState::AtArcade => 8,
             ShopperState::GoingToStreetIceCream => 9,
             ShopperState::AtStreetIceCream => 10,
+            ShopperState::GoingToRival => 11,
         }
     }
 
@@ -326,6 +409,35 @@ impl ShopperNpc {
         }
         if self.is_idle() {
             self.tick_idle_animation(ecs, dt);
+        }
+
+        // Покупатель-конкурент: просто идёт к синему магазину и исчезает.
+        if self.going_to_rival {
+            if self.path_index >= self.path.len() {
+                if let Some((ex, ey)) = self.exit_target {
+                    let (cx, cy) = self.pos;
+                    let step = ecs
+                        .world
+                        .read_resource::<crate::scripts::config::BalanceConfig>()
+                        .npc_speed
+                        * dt as f32;
+                    let dx = ex - cx;
+                    let dy = ey - cy;
+                    let dist = (dx * dx + dy * dy).sqrt();
+                    if dist <= step || dist < EPSILON {
+                        self.despawning = true;
+                        return false;
+                    }
+                    self.pos = (cx + dx / dist * step, cy + dy / dist * step);
+                    let (nx, ny) = self.pos;
+                    ecs.update_transform_position(self.entity, nx, ny);
+                    return false;
+                }
+                self.despawning = true;
+                return false;
+            }
+            self.walk_toward(ecs, dt);
+            return false;
         }
 
         // Пытаемся использовать Lua-скрипт. При ошибке — fallback на Rust-автомат.
@@ -667,6 +779,33 @@ impl ShopperNpc {
                         self.state = ShopperState::GoingToExit;
                     }
                 }
+            }
+
+            ShopperState::GoingToRival => {
+                if self.path_index >= self.path.len() {
+                    if let Some((ex, ey)) = self.exit_target {
+                        let (cx, cy) = self.pos;
+                        let step = ecs
+                            .world
+                            .read_resource::<crate::scripts::config::BalanceConfig>()
+                            .npc_speed
+                            * dt as f32;
+                        let dx = ex - cx;
+                        let dy = ey - cy;
+                        let dist = (dx * dx + dy * dy).sqrt();
+                        if dist <= step || dist < EPSILON {
+                            self.despawning = true;
+                            return false;
+                        }
+                        self.pos = (cx + dx / dist * step, cy + dy / dist * step);
+                        let (nx, ny) = self.pos;
+                        ecs.update_transform_position(self.entity, nx, ny);
+                        return false;
+                    }
+                    self.despawning = true;
+                    return false;
+                }
+                self.walk_toward(ecs, dt);
             }
 
             ShopperState::GoingToExit => {

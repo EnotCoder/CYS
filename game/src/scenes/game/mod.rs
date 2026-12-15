@@ -12,6 +12,7 @@ use crate::data::map::pathfinding::Node;
 use crate::ecs::components::{
     BusyCassas, FoodStorage, Money, ObjectTag, PlacementError, ShopDenied, ShopOwned, TotalFood,
 };
+use crate::ui::system::{is_clicked, is_inside, ndc_to_ui};
 use crate::input::platform::InputSource;
 use crate::scenes::game::day_night::DayNightCycle;
 use crate::scenes::game::hud::GameHud;
@@ -141,6 +142,21 @@ pub struct GameScene {
     tutorial_shown: bool,
     // Применение сохранённой настройки VSync при входе в игру (первый кадр)
     pending_vsync: Option<bool>,
+    // Сделка с Питером: конкурента можно выкупить за $300.
+    peter_deal_paid: bool,
+    peter_deal: Option<PeterDealDialog>,
+}
+
+struct PeterDealDialog {
+    dim: specs::Entity,
+    panel: specs::Entity,
+    title: specs::Entity,
+    body: specs::Entity,
+    price: specs::Entity,
+    buy_bg: specs::Entity,
+    buy_label: specs::Entity,
+    close_bg: specs::Entity,
+    close_label: specs::Entity,
 }
 
 impl GameScene {
@@ -211,6 +227,8 @@ impl GameScene {
             tutorial: tutorial::Tutorial::new(),
             tutorial_shown: false,
             pending_vsync: None,
+            peter_deal_paid: false,
+            peter_deal: None,
         }
     }
 
@@ -872,7 +890,9 @@ impl Scene for GameScene {
 
         // --- Toggle settings / close shop/weather ---
         if input.key_pressed(winit::keyboard::KeyCode::Escape) {
-            if self.weather.open {
+            if self.peter_deal.is_some() {
+                self.close_peter_deal(ecs);
+            } else if self.weather.open {
                 self.weather.close(ecs);
             } else if self.shop.open {
                 if self.shop.confirming() {
@@ -889,7 +909,7 @@ impl Scene for GameScene {
         }
 
         // Кнопка настроек (иконка gear) — неактивна, пока открыты магазин или погода
-        if !self.shop.open && !self.weather.open {
+        if !self.shop.open && !self.weather.open && self.peter_deal.is_none() {
             if let Some((mx, my)) = input.cursor() {
                 let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
                 if input.mouse_pressed(winit::event::MouseButton::Left)
@@ -915,7 +935,7 @@ impl Scene for GameScene {
         }
 
         // Кнопка магазина — неактивна, пока открыты настройки или погода
-        if !self.settings.open && !self.weather.open {
+        if !self.settings.open && !self.weather.open && self.peter_deal.is_none() {
             if let Some((mx, my)) = input.cursor() {
                 let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
                 if input.mouse_pressed(winit::event::MouseButton::Left)
@@ -956,6 +976,13 @@ impl Scene for GameScene {
                     return SceneAction::None;
                 }
             }
+        }
+
+        // Закрыть сделку с Питером по Esc
+        if input.key_pressed(winit::keyboard::KeyCode::Escape) && self.peter_deal.is_some() {
+            self.close_peter_deal(ecs);
+            crate::audio::play("click");
+            return SceneAction::None;
         }
 
         // --- Ручное сохранение (Ctrl+S) в текущий мир ---
@@ -1063,7 +1090,41 @@ impl Scene for GameScene {
                 self.mods
                     .refresh_statuses(ecs, text_renderer, device, queue);
             }
-        } else if self.weather.open {
+        }
+
+        // --- Сделка с Питером: диалог подтверждения ---
+        if self.peter_deal.is_some() {
+            match self.peter_deal_action(input, window_size) {
+                Some(true) => {
+                    let money = ecs.world.read_resource::<Money>().0;
+                    if money >= PETER_DEAL_PRICE {
+                        ecs.world.write_resource::<Money>().0 = money - PETER_DEAL_PRICE;
+                        crate::scripts::mods::emit(
+                            crate::scripts::mods::EVENT_MONEY_CHANGED,
+                            &[
+                                ("amount", crate::scripts::mods::ModArg::Int((money - PETER_DEAL_PRICE) as i64)),
+                                ("delta", crate::scripts::mods::ModArg::Int(-(PETER_DEAL_PRICE as i64))),
+                            ],
+                            0.0,
+                        );
+                        self.peter_deal_paid = true;
+                        self.close_peter_deal(ecs);
+                        crate::audio::play("buy");
+                    } else {
+                        self.close_peter_deal(ecs);
+                        ecs.world.write_resource::<PlacementError>().0 = Some((money, PETER_DEAL_PRICE));
+                    }
+                }
+                Some(false) => {
+                    self.close_peter_deal(ecs);
+                    crate::audio::play("close");
+                }
+                None => {}
+            }
+            return SceneAction::None;
+        }
+
+        if self.weather.open {
             // --- Окно погоды: выбор сезона ---
             if let Some((mx, my)) = input.cursor() {
                 let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
@@ -1248,12 +1309,17 @@ impl Scene for GameScene {
                 }
             }
 
-            // --- Switch level ---
+            // --- Switch level / Peter deal ---
             // Клик по спуску/выходу подвала: переключение между магазином и подвалом
             if switch_level == 2 {
                 let new_level = if self.current_level == 0 { -1 } else { 0 };
                 crate::audio::play("stair");
                 self.load_level(ecs, text_renderer, device, queue, new_level, false);
+                return SceneAction::None;
+            }
+            if switch_level == 3 && !self.peter_deal_paid && self.peter_deal.is_none() {
+                self.open_peter_deal(ecs, text_renderer, device, queue);
+                crate::audio::play("click");
                 return SceneAction::None;
             }
 
@@ -1518,6 +1584,7 @@ impl Scene for GameScene {
                 self.active,
                 &self.config,
                 self.npc_script.as_ref(),
+                self.peter_deal_paid,
             );
             self.update_animations(ecs, dt);
         }
@@ -1601,5 +1668,79 @@ impl Scene for GameScene {
                 _padding: [0.0; 7],
             })
             .collect()
+    }
+}
+
+impl GameScene {
+    fn open_peter_deal(
+        &mut self,
+        ecs: &mut crate::EcsAdapter,
+        tr: &mut crate::ui::text_renderer::TextRenderer,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) {
+        self.close_peter_deal(ecs);
+        let dim = ecs.add_ui_sized(0.0, 0.0, 24.0, 16.0, "assets/tex/dev_tools/black.png", device, queue);
+        ecs.update_sprite_alpha(dim, 0.35);
+        ecs.update_transform_z(dim, Z_UI_DIALOG_DIM);
+
+        let panel = ecs.add_ui_sized(0.0, 0.0, 7.2, 3.8, "assets/tex/ui/confirm_panel.png", device, queue);
+        ecs.update_transform_z(panel, Z_UI_DIALOG);
+
+        let title = tr.add_text(ecs, device, queue, "Peter's deal", 48.0, 0.0, 1.25, 4.5, 2.0, GOLD);
+        ecs.update_transform_z(title, Z_UI_DIALOG_TEXT);
+        let body = tr.add_text(
+            ecs, device, queue,
+            "I'll close my shop if you pay me $300.",
+            30.0, 0.0, 0.45, 6.2, 1.4, WHITE,
+        );
+        ecs.update_transform_z(body, Z_UI_DIALOG_TEXT);
+        let price = tr.add_text(
+            ecs, device, queue,
+            "Pay $300? Half of shoppers go to me until then.",
+            26.0, 0.0, -0.05, 6.4, 1.2, GRAY,
+        );
+        ecs.update_transform_z(price, Z_UI_DIALOG_TEXT);
+
+        let buy_bg = ecs.add_ui_sized(-1.5, -1.2, 2.2, 0.8, "assets/tex/dev_tools/black.png", device, queue);
+        ecs.update_sprite_alpha(buy_bg, 0.9);
+        ecs.update_transform_z(buy_bg, Z_UI_DIALOG);
+        let buy_label = tr.add_text(ecs, device, queue, "Pay $300", 38.0, -1.5, -1.2, 1.8, 1.4, GREEN);
+        ecs.update_transform_z(buy_label, Z_UI_DIALOG_TEXT);
+
+        let close_bg = ecs.add_ui_sized(1.5, -1.2, 2.2, 0.8, "assets/tex/dev_tools/black.png", device, queue);
+        ecs.update_sprite_alpha(close_bg, 0.9);
+        ecs.update_transform_z(close_bg, Z_UI_DIALOG);
+        let close_label = tr.add_text(ecs, device, queue, "No", 38.0, 1.5, -1.2, 1.2, 1.4, WHITE);
+        ecs.update_transform_z(close_label, Z_UI_DIALOG_TEXT);
+
+        self.peter_deal = Some(PeterDealDialog {
+            dim, panel, title, body, price, buy_bg, buy_label, close_bg, close_label,
+        });
+    }
+
+    fn close_peter_deal(&mut self, ecs: &mut crate::EcsAdapter) {
+        let Some(d) = self.peter_deal.take() else { return; };
+        for e in [d.dim, d.panel, d.title, d.body, d.price, d.buy_bg, d.buy_label, d.close_bg, d.close_label] {
+            ecs.delete_entity(e);
+        }
+    }
+
+    fn peter_deal_action(&self, input: &dyn InputSource, window_size: (f32, f32)) -> Option<bool> {
+        self.peter_deal.as_ref()?;
+        if is_clicked(input, window_size, -1.5, -1.2, 1.1, 0.4) {
+            return Some(true);
+        }
+        if is_clicked(input, window_size, 1.5, -1.2, 1.1, 0.4) {
+            return Some(false);
+        }
+        if input.mouse_pressed(winit::event::MouseButton::Left) {
+            let (mx, my) = input.cursor()?;
+            let (wx, wy) = ndc_to_ui(mx, my, window_size);
+            if !is_inside(wx, wy, 0.0, 0.0, 3.6, 1.9) {
+                return Some(false);
+            }
+        }
+        None
     }
 }

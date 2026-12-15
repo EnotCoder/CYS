@@ -113,6 +113,7 @@ impl GameScene {
         // Сущности покупателей удалены вместе с миром, а брони касс и мест
         // больше не принадлежат никому: иначе они перейдут на новый уровень.
         self.shoppers.clear();
+        self.peter_deal = None;
         ecs.world.write_resource::<BusyCassas>().0.clear();
         ecs.world.write_resource::<BusySpots>().0.clear();
 
@@ -244,7 +245,7 @@ impl GameScene {
         if level == 0 && from_level == -1 && self.active {
             let count = (self.config.max_shoppers / 4).max(2);
             self.shoppers
-                .refill(ecs, &self.npc_walkable, &self.config, count);
+                .refill(ecs, &self.npc_walkable, &self.config, count, self.peter_deal_paid);
         }
     }
 
@@ -328,6 +329,8 @@ impl GameScene {
             power_on: bool,
             busy_cassas: Vec<(i32, i32)>,
             shop_owned: Vec<String>,
+            #[serde(default)]
+            peter_deal_paid: bool,
         }
         let mut levels = HashMap::new();
         // Сериализуем состояния всех уровней в транспортные структуры
@@ -391,6 +394,7 @@ impl GameScene {
                 .read_resource::<crate::ecs::components::ShopOwned>()
                 .0
                 .clone(),
+            peter_deal_paid: self.peter_deal_paid,
         };
         if let Ok(json) = serde_json::to_string_pretty(&data) {
             let path = crate::save::world_save_path(world_id);
@@ -454,6 +458,8 @@ impl GameScene {
             busy_cassas: Vec<(i32, i32)>,
             #[serde(default)]
             shop_owned: Vec<String>,
+            #[serde(default)]
+            peter_deal_paid: bool,
         }
         let data: Data = match serde_json::from_str(&content) {
             Ok(d) => d,
@@ -479,6 +485,7 @@ impl GameScene {
         self.active = data.active;
         self.current_level = data.current_level;
         ecs.current_level = data.current_level;
+        self.peter_deal_paid = data.peter_deal_paid;
 
         // Преобразуем декодированные состояния обратно во внутренний формат
         self.level_states.clear();

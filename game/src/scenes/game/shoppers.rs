@@ -74,12 +74,14 @@ impl ShopperManager {
     }
 
     /// Создаёт одного нового покупателя: выбирает случайные стеллаж и кассу
-    /// с едой, затем спавнит NPC на точке входа
+    /// с едой, затем спавнит NPC на точке входа. Если сделка с Питером не
+    /// закрыта, часть покупателей уходит к конкуренту.
     fn spawn_shopper(
         &mut self,
         ecs: &mut EcsAdapter,
         walkable: &HashSet<Node>,
         config: &BalanceConfig,
+        rival_deal_paid: bool,
     ) {
         // Собираем позиции всех касс, стеллажей/витрин и дополнительных целей
         let (all_racks, all_cassas, all_candies, all_arcades, all_ice_creams) = {
@@ -155,8 +157,11 @@ impl ShopperManager {
                 None
             };
             let spawn_node = crate::data::map::shopper_spawn_point();
+            // Пока сделка с Питером не закрыта, половина покупателей уходит к конкуренту.
+            let go_rival = !rival_deal_paid && (seed & 1 == 0);
             // Марк приходит редко и не должен дублироваться, пока первый ещё в магазине.
-            let mark = !self.shoppers.iter().any(ShopperNpc::is_mark)
+            let mark = !go_rival
+                && !self.shoppers.iter().any(ShopperNpc::is_mark)
                 && roll_mark(seed, config.mark_chance);
             let (tex_idle, tex_walk_1, tex_walk_2) = if mark {
                 (TEX_MARK_IDLE, TEX_MARK_WALK_1, TEX_MARK_WALK_2)
@@ -170,19 +175,32 @@ impl ShopperManager {
                     _ => (TEX_SASHA_IDLE, TEX_SASHA_WALK_1, TEX_SASHA_WALK_2),
                 }
             };
-            if let Some(shopper) = ShopperNpc::spawn(
-                ecs,
-                walkable,
-                spawn_node,
-                rack,
-                cassa,
-                candy_pos,
-                arcade_pos,
-                ice_cream_pos,
-                tex_idle,
-                tex_walk_1,
-                tex_walk_2,
-            ) {
+            let shopper = if go_rival {
+                ShopperNpc::spawn_rival(
+                    ecs,
+                    walkable,
+                    spawn_node,
+                    Node::new(RIVAL_SHOP_X, RIVAL_SHOP_Y),
+                    tex_idle,
+                    tex_walk_1,
+                    tex_walk_2,
+                )
+            } else {
+                ShopperNpc::spawn(
+                    ecs,
+                    walkable,
+                    spawn_node,
+                    rack,
+                    cassa,
+                    candy_pos,
+                    arcade_pos,
+                    ice_cream_pos,
+                    tex_idle,
+                    tex_walk_1,
+                    tex_walk_2,
+                )
+            };
+            if let Some(shopper) = shopper {
                 self.shoppers.push(shopper);
             }
         }
@@ -205,6 +223,7 @@ impl ShopperManager {
         active: bool,
         config: &BalanceConfig,
         npc_script: Option<&NpcScript>,
+        rival_deal_paid: bool,
     ) {
         self.timer += dt;
         // После ухода покупателя ждём cooldown, затем разрешаем спавн
@@ -212,7 +231,7 @@ impl ShopperManager {
             self.exit_cooldown -= dt;
             if self.exit_cooldown <= 0.0 && active && self.shoppers.len() < config.max_shoppers {
                 self.timer = 0.0;
-                self.spawn_shopper(ecs, walkable, config);
+                self.spawn_shopper(ecs, walkable, config, rival_deal_paid);
             }
         }
         // Обычный спавн: магазин активен и прошло время между появлениями
@@ -222,7 +241,7 @@ impl ShopperManager {
             && self.exit_cooldown <= 0.0
         {
             self.timer = 0.0;
-            self.spawn_shopper(ecs, walkable, config);
+            self.spawn_shopper(ecs, walkable, config, rival_deal_paid);
         }
         // Обновляем всех покупателей; закончивших покупку удаляем из мира
         let prev_len = self.shoppers.len();
@@ -247,10 +266,11 @@ impl ShopperManager {
         walkable: &HashSet<Node>,
         config: &BalanceConfig,
         count: usize,
+        rival_deal_paid: bool,
     ) {
         self.clear();
         for _ in 0..count.min(config.max_shoppers) {
-            self.spawn_shopper(ecs, walkable, config);
+            self.spawn_shopper(ecs, walkable, config, rival_deal_paid);
         }
     }
 
@@ -297,10 +317,10 @@ mod tests {
         let config = fast_config(1.0);
         let mut manager = ShopperManager::new();
 
-        manager.tick(&mut ecs, 0.1, &walkable, true, &config, None);
+        manager.tick(&mut ecs, 0.1, &walkable, true, &config, None, true);
         assert_eq!(manager.mark_count(), 1);
 
-        manager.tick(&mut ecs, 0.1, &walkable, true, &config, None);
+        manager.tick(&mut ecs, 0.1, &walkable, true, &config, None, true);
         assert_eq!(manager.mark_count(), 1);
     }
 
@@ -312,7 +332,7 @@ mod tests {
         let mut manager = ShopperManager::new();
 
         for _ in 0..3 {
-            manager.tick(&mut ecs, 0.1, &walkable, true, &config, None);
+            manager.tick(&mut ecs, 0.1, &walkable, true, &config, None, true);
         }
         assert_eq!(manager.mark_count(), 0);
     }
@@ -324,7 +344,7 @@ mod tests {
         let config = fast_config(0.0);
         let mut manager = ShopperManager::new();
 
-        manager.refill(&mut ecs, &walkable, &config, 4);
+        manager.refill(&mut ecs, &walkable, &config, 4, true);
 
         assert_eq!(manager.shoppers.len(), 4);
     }
@@ -337,7 +357,7 @@ mod tests {
         config.max_shoppers = 2;
         let mut manager = ShopperManager::new();
 
-        manager.refill(&mut ecs, &walkable, &config, 10);
+        manager.refill(&mut ecs, &walkable, &config, 10, true);
 
         assert_eq!(manager.shoppers.len(), 2);
     }

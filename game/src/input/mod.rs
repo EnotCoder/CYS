@@ -90,7 +90,7 @@ pub fn do_input(
             });
             // Выполняем действие в зависимости от режима (камера/курсор/ластик)
             let interact_result = interact::do_interact(ecs, gx, gy, new_mode, slots, act_slot);
-            // 1 — показать подсветку (например, аркадный автомат), 2 — смена уровня
+            // 1 — показать подсветку (например, аркадный автомат), 2 — смена уровня, 3 — сделка с Питером
             show_ilm = interact_result == 1;
             switch_level = interact_result;
         }

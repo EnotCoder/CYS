@@ -287,7 +287,7 @@ impl Default for BalanceConfig {
             npc_speed: 3.0,
             walk_anim_interval: 0.3,
             npc_fade_speed: 2.0,
-            spawn_x: 14,
+            spawn_x: 25,
             spawn_y: -7,
             cassa_wait_secs: 1.0,
             candy_wait_secs: 3.0,

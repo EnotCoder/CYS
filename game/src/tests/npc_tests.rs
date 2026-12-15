@@ -252,8 +252,9 @@ fn walk_to_exit_returns_true_only_at_the_target() {
     let mut ecs = ecs_with_map();
     let walkable = load_walkable_cells();
     let mut npc = spawn(&mut ecs, Node::new(0, -3), Node::new(2, -3), None);
+    let exit = shopper_spawn_point();
 
-    assert!(npc.start_path(&ecs, &walkable, Node::new(14, -7)));
+    assert!(npc.start_path(&ecs, &walkable, exit));
     let mut done = false;
     for _ in 0..4000 {
         done = npc.walk_to_exit(&mut ecs, 0.05);
@@ -264,8 +265,9 @@ fn walk_to_exit_returns_true_only_at_the_target() {
 
     assert!(done, "не дошёл до выхода");
     let pos = npc.pos();
-    assert!((pos.0 - 14.0).abs() < 1e-4);
-    assert!((pos.1 - (-6.5)).abs() < 1e-4, "позиция выхода: {pos:?}");
+    let (ex, ey) = exit.to_world();
+    assert!((pos.0 - ex).abs() < 1e-4);
+    assert!((pos.1 - (ey + 0.5)).abs() < 1e-4, "позиция выхода: {pos:?}");
 }
 
 #[test]

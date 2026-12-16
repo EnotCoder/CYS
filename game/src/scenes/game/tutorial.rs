@@ -2,9 +2,8 @@
 // Copyright (C) 2026 EnotCoder
 
 // ========================================================================
-//  Mini-tutorial: панель «Как играть» поверх новой игры. Показывает 4 шага
-//  первой зарплаты — box → food → rack → cassa. Закрывается по «Got it!»,
-//  клику вне панели или Escape.
+//  Interactive tutorial: compact card with 4 goals, no pause.
+//  Auto-advances when the player actually completes each step.
 // ========================================================================
 
 use crate::core::constants::*;
@@ -12,230 +11,335 @@ use crate::ui::text_renderer::TextRenderer;
 use crate::EcsAdapter;
 use specs::Entity;
 
-// Геометрия панели (мировые координаты UI, центр экрана в (0,0)).
-const PANEL_X: f32 = 0.0;
-const PANEL_Y: f32 = 0.3;
-const PANEL_W: f32 = 9.0;
-const PANEL_H: f32 = 5.2;
-const TITLE_Y: f32 = 2.0;
-// Строки шагов: y каждого шага.
-const ROW_YS: [f32; 4] = [0.95, 0.25, -0.45, -1.15];
-const ICON_X: f32 = -3.6;
-const ICON_SIZE: f32 = 0.75;
-const TEXT_X: f32 = -0.7;
-const TEXT_W: f32 = 4.5;
-const BUTTON_X: f32 = 0.0;
-const BUTTON_Y: f32 = -1.9;
-const BUTTON_W: f32 = 3.0;
-const BUTTON_H: f32 = 0.7;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Step {
+    PlaceBox,
+    TakeFood,
+    FillRack,
+    PlaceCassa,
+    Done,
+}
 
-// Иконка и текст каждого шага.
-const STEPS: [(&str, &str); 4] = [
-    (
-        "assets/tex/ui/icon_slots/icon_slots_object/regular/box.png",
-        "Place a Box to get Food",
-    ),
-    (
-        "assets/tex/ui/icon_slots/icon_slots_object/regular/box.png",
-        "Tap the Box to take the Food",
-    ),
-    (
-        "assets/tex/ui/icon_slots/icon_slots_object/regular/rack.png",
-        "Move the Food to a Rack",
-    ),
-    (
-        "assets/tex/ui/icon_slots/icon_slots_object/regular/cassa.png",
-        "Set a Cassa and start earning Money",
-    ),
+impl Step {
+    pub fn index(self) -> usize {
+        match self {
+            Step::PlaceBox => 0,
+            Step::TakeFood => 1,
+            Step::FillRack => 2,
+            Step::PlaceCassa => 3,
+            Step::Done => 4,
+        }
+    }
+}
+
+struct StepDef {
+    icon: &'static str,
+    title: &'static str,
+    hint: &'static str,
+}
+
+const STEPS: [StepDef; 4] = [
+    StepDef {
+        icon: "assets/tex/ui/icon_slots/icon_slots_object/regular/box.png",
+        title: "Place a Box",
+        hint: "Select Box and place it (LMB)",
+    },
+    StepDef {
+        icon: "assets/tex/ui/icon_slots/icon_slots_object/regular/box.png",
+        title: "Take Food",
+        hint: "Click the Box in interact mode",
+    },
+    StepDef {
+        icon: "assets/tex/ui/icon_slots/icon_slots_object/regular/rack.png",
+        title: "Fill a Rack",
+        hint: "Click a Rack to move Food onto it",
+    },
+    StepDef {
+        icon: "assets/tex/ui/icon_slots/icon_slots_object/regular/cassa.png",
+        title: "Place a Cassa",
+        hint: "Place a Cassa so shoppers can pay",
+    },
 ];
 
+// Card layout (UI coords). Top-right corner, out of the play area.
+const CARD_X: f32 = 5.2;
+const CARD_Y: f32 = 2.9;
+const CARD_W: f32 = 5.4;
+const CARD_H: f32 = 2.1;
+const ICON_X: f32 = 3.1;
+const ICON_Y: f32 = 3.15;
+const ICON_SIZE: f32 = 0.75;
+const TITLE_X: f32 = 5.55;
+const TITLE_Y: f32 = 3.45;
+const HINT_X: f32 = 5.55;
+const HINT_Y: f32 = 2.95;
+const PROGRESS_X: f32 = 5.55;
+const PROGRESS_Y: f32 = 2.45;
+const SKIP_X: f32 = 6.9;
+const SKIP_Y: f32 = 2.15;
+const HIDE_X: f32 = 4.8;
+const HIDE_Y: f32 = 2.15;
+const BTN_W: f32 = 1.5;
+const BTN_H: f32 = 0.45;
+
 pub struct Tutorial {
-    open: bool,
-    overlay: Option<Entity>,
+    visible: bool,
+    done: bool,
+    dismissed: bool,
+    step: Step,
+    // card entities
     panel: Option<Entity>,
+    icon: Option<Entity>,
     title: Option<Entity>,
-    icons: Vec<Entity>,
-    texts: Vec<Entity>,
-    button: Option<Entity>,
-    button_label: Option<Entity>,
-    sway_time: f32,
-    sway_offset: f32,
+    hint: Option<Entity>,
+    progress: Option<Entity>,
+    skip_bg: Option<Entity>,
+    skip_label: Option<Entity>,
+    hide_bg: Option<Entity>,
+    hide_label: Option<Entity>,
+    // animation
+    anim_t: f32,
+    // track shown content to avoid redundant text rebuilds
+    shown_step: Option<Step>,
 }
 
 impl Tutorial {
     pub fn new() -> Self {
         Self {
-            open: false,
-            overlay: None,
+            visible: false,
+            done: false,
+            dismissed: false,
+            step: Step::PlaceBox,
             panel: None,
+            icon: None,
             title: None,
-            icons: Vec::new(),
-            texts: Vec::new(),
-            button: None,
-            button_label: None,
-            sway_time: 0.0,
-            sway_offset: 0.0,
+            hint: None,
+            progress: None,
+            skip_bg: None,
+            skip_label: None,
+            hide_bg: None,
+            hide_label: None,
+            anim_t: 0.0,
+            shown_step: None,
         }
     }
 
-    pub fn is_open(&self) -> bool {
-        self.open
+    pub fn is_visible(&self) -> bool {
+        self.visible
     }
 
-    /// Попадание в кнопку «Got it!».
-    pub fn button_hit(&self, wx: f32, wy: f32) -> bool {
-        (wx - BUTTON_X).abs() <= BUTTON_W / 2.0
-            && (wy - (BUTTON_Y + self.sway_offset)).abs() <= BUTTON_H / 2.0
+    pub fn is_done(&self) -> bool {
+        self.done
     }
 
-    /// Попадание внутрь панели.
-    pub fn panel_hit(&self, wx: f32, wy: f32) -> bool {
-        (wx - PANEL_X).abs() <= PANEL_W / 2.0
-            && (wy - (PANEL_Y + self.sway_offset)).abs() <= PANEL_H / 2.0
+    pub fn set_done(&mut self, done: bool) {
+        self.done = done;
+        self.dismissed = done;
     }
 
-    /// Создаёт оверлей обучения поверх игры.
-    pub fn open(
+    pub fn is_dismissed(&self) -> bool {
+        self.dismissed
+    }
+
+    pub fn current_step(&self) -> Step {
+        self.step
+    }
+
+    /// Show tutorial (fresh or reopened from settings).
+    pub fn show(&mut self) {
+        if self.done || self.step == Step::Done {
+            self.done = false;
+            self.step = Step::PlaceBox;
+            self.shown_step = None;
+
+        }
+        self.dismissed = false;
+        self.visible = true;
+        self.anim_t = 0.0;
+    }
+
+    pub fn hide(&mut self, ecs: &mut EcsAdapter) {
+        self.visible = false;
+        self.dismissed = true;
+        self.destroy(ecs);
+    }
+
+    pub fn skip(&mut self, ecs: &mut EcsAdapter) {
+        self.done = true;
+        self.dismissed = true;
+        self.visible = false;
+        self.step = Step::Done;
+        self.destroy(ecs);
+    }
+
+    pub fn complete(&mut self) {
+        // final step done -> close immediately
+        self.step = Step::Done;
+        self.done = true;
+        self.dismissed = true;
+        self.visible = false;
+    }
+
+    /// Advance to a specific step (used for auto-skip of already satisfied steps).
+    pub fn set_step(&mut self, step: Step) {
+        if self.step != step {
+            self.step = step;
+            self.shown_step = None;
+        }
+    }
+
+    pub fn skip_hit(&self, wx: f32, wy: f32) -> bool {
+        self.visible
+            && self.step != Step::Done
+            && (wx - SKIP_X).abs() <= BTN_W / 2.0
+            && (wy - SKIP_Y).abs() <= BTN_H / 2.0
+    }
+
+    pub fn hide_hit(&self, wx: f32, wy: f32) -> bool {
+        self.visible
+            && self.step != Step::Done
+            && (wx - HIDE_X).abs() <= BTN_W / 2.0
+            && (wy - HIDE_Y).abs() <= BTN_H / 2.0
+    }
+
+    /// Returns true if click was consumed by tutorial buttons.
+    pub fn handle_click(&mut self, ecs: &mut EcsAdapter, wx: f32, wy: f32) -> bool {
+        if !self.visible || self.step == Step::Done {
+            return false;
+        }
+        if self.skip_hit(wx, wy) {
+            self.skip(ecs);
+            crate::audio::play("click");
+            return true;
+        }
+        if self.hide_hit(wx, wy) {
+            // hide for now but keep progress (not marked done) so it can be reopened
+            self.hide(ecs);
+            crate::audio::play("click");
+            return true;
+        }
+        false
+    }
+
+    fn destroy(&mut self, ecs: &mut EcsAdapter) {
+        for e in [
+            self.panel.take(),
+            self.icon.take(),
+            self.title.take(),
+            self.hint.take(),
+            self.progress.take(),
+            self.skip_bg.take(),
+            self.skip_label.take(),
+            self.hide_bg.take(),
+            self.hide_label.take(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            ecs.delete_entity(e);
+        }
+        self.shown_step = None;
+    }
+
+    /// Ensure card entities exist and match current step.
+    pub fn sync(
         &mut self,
         ecs: &mut EcsAdapter,
         tr: &mut TextRenderer,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) {
-        if self.open {
+        if !self.visible {
+            if self.panel.is_some() {
+                self.destroy(ecs);
+            }
             return;
         }
-        self.open = true;
-        self.sway_time = 0.0;
-        self.sway_offset = 0.0;
 
-        // Затемнение всего экрана.
-        let overlay = ecs.add_ui_sized(
-            0.0,
-            0.0,
-            24.0,
-            16.0,
-            "assets/tex/dev_tools/black.png",
-            device,
-            queue,
-        );
-        ecs.update_sprite_alpha(overlay, 0.6);
-        ecs.update_transform_z(overlay, Z_UI_DIALOG_DIM);
-        self.overlay = Some(overlay);
+        let needs_rebuild = self.panel.is_none() || self.shown_step != Some(self.step);
+        if !needs_rebuild {
+            return;
+        }
+        // rebuild content (simple approach: recreate)
+        self.destroy(ecs);
 
-        // Панель в центре.
-        let panel = ecs.add_ui_sized(
-            PANEL_X,
-            PANEL_Y,
-            PANEL_W,
-            PANEL_H,
-            "assets/tex/dev_tools/black.png",
-            device,
-            queue,
-        );
-        ecs.update_sprite_alpha(panel, 0.92);
+        let panel = ecs.add_ui_sized(CARD_X, CARD_Y, CARD_W, CARD_H, "assets/tex/dev_tools/black.png", device, queue);
+        ecs.update_sprite_alpha(panel, 0.82);
         ecs.update_transform_z(panel, Z_UI_DIALOG);
         self.panel = Some(panel);
 
-        let title = tr.add_text(
-            ecs,
-            device,
-            queue,
-            "HOW TO PLAY",
-            64.0,
-            PANEL_X,
-            TITLE_Y,
-            5.0,
-            2.0,
-            GOLD,
-        );
+        let (title_text, hint_text, icon_path, progress_text, title_color) = if self.step == Step::Done {
+            (
+                "Store is ready!".to_string(),
+                "You can earn money now.".to_string(),
+                "assets/tex/ui/icon_slots/icon_slots_object/regular/cassa.png".to_string(),
+                "4/4  Done".to_string(),
+                GREEN,
+            )
+        } else {
+            let i = self.step.index();
+            let def = &STEPS[i];
+            (
+                def.title.to_string(),
+                def.hint.to_string(),
+                def.icon.to_string(),
+                format!("{}/4", i + 1),
+                GOLD,
+            )
+        };
+
+        let icon = ecs.add_ui_sized(ICON_X, ICON_Y, ICON_SIZE, ICON_SIZE, &icon_path, device, queue);
+        ecs.update_transform_z(icon, Z_UI_DIALOG_TEXT);
+        self.icon = Some(icon);
+
+        let title = tr.add_text(ecs, device, queue, &title_text, 42.0, TITLE_X, TITLE_Y, 3.6, 1.8, title_color);
         ecs.update_transform_z(title, Z_UI_DIALOG_TEXT);
         self.title = Some(title);
 
-        for (i, (icon, text)) in STEPS.iter().enumerate() {
-            let y = ROW_YS[i];
-            let icon_ent = ecs.add_ui_sized(ICON_X, y, ICON_SIZE, ICON_SIZE, icon, device, queue);
-            ecs.update_transform_z(icon_ent, Z_UI_DIALOG_TEXT);
-            self.icons.push(icon_ent);
-            let text_ent = tr.add_text(
-                ecs, device, queue, text, 40.0, TEXT_X, y, TEXT_W, 1.5, WHITE,
-            );
-            ecs.update_transform_z(text_ent, Z_UI_DIALOG_TEXT);
-            self.texts.push(text_ent);
+        let hint = tr.add_text(ecs, device, queue, &hint_text, 30.0, HINT_X, HINT_Y, 3.8, 1.2, WHITE);
+        ecs.update_transform_z(hint, Z_UI_DIALOG_TEXT);
+        self.hint = Some(hint);
+
+        let progress = tr.add_text(ecs, device, queue, &progress_text, 28.0, PROGRESS_X, PROGRESS_Y, 1.2, 1.2, GRAY);
+        ecs.update_transform_z(progress, Z_UI_DIALOG_TEXT);
+        self.progress = Some(progress);
+
+        if self.step != Step::Done {
+            let hide_bg = ecs.add_ui_sized(HIDE_X, HIDE_Y, BTN_W, BTN_H, "assets/tex/dev_tools/black.png", device, queue);
+            ecs.update_sprite_alpha(hide_bg, 0.55);
+            ecs.update_transform_z(hide_bg, Z_UI_DIALOG);
+            self.hide_bg = Some(hide_bg);
+            let hide_label = tr.add_text(ecs, device, queue, "Hide", 28.0, HIDE_X, HIDE_Y, 1.2, 1.0, WHITE);
+            ecs.update_transform_z(hide_label, Z_UI_DIALOG_TEXT);
+            self.hide_label = Some(hide_label);
+
+            let skip_bg = ecs.add_ui_sized(SKIP_X, SKIP_Y, BTN_W, BTN_H, "assets/tex/dev_tools/black.png", device, queue);
+            ecs.update_sprite_alpha(skip_bg, 0.55);
+            ecs.update_transform_z(skip_bg, Z_UI_DIALOG);
+            self.skip_bg = Some(skip_bg);
+            let skip_label = tr.add_text(ecs, device, queue, "Skip", 28.0, SKIP_X, SKIP_Y, 1.2, 1.0, WHITE);
+            ecs.update_transform_z(skip_label, Z_UI_DIALOG_TEXT);
+            self.skip_label = Some(skip_label);
         }
 
-        let button = ecs.add_ui_sized(
-            BUTTON_X,
-            BUTTON_Y,
-            BUTTON_W,
-            BUTTON_H,
-            "assets/tex/dev_tools/black.png",
-            device,
-            queue,
-        );
-        ecs.update_sprite_alpha(button, 0.85);
-        ecs.update_transform_z(button, Z_UI_DIALOG);
-        self.button = Some(button);
-        let label = tr.add_text(
-            ecs, device, queue, "Got it!", 44.0, BUTTON_X, BUTTON_Y, 2.4, 1.5, WHITE,
-        );
-        ecs.update_transform_z(label, Z_UI_DIALOG_TEXT);
-        self.button_label = Some(label);
+        self.shown_step = Some(self.step);
+        self.anim_t = 0.0;
     }
 
-    /// Удаляет все сущности панели обучения.
-    pub fn close(&mut self, ecs: &mut EcsAdapter) {
-        if !self.open {
+    /// Animate card pop-in.
+    pub fn tick_anim(&mut self, ecs: &mut EcsAdapter, dt: f32) {
+        if !self.visible {
             return;
         }
-        self.open = false;
-        if let Some(e) = self.overlay.take() {
-            ecs.delete_entity(e);
+        self.anim_t = (self.anim_t + dt * 6.0).min(1.0);
+        let t = self.anim_t;
+        let alpha = t;
+        let _scale = 0.85 + 0.15 * (t * std::f32::consts::FRAC_PI_2).sin();
+        if let Some(p) = self.panel {
+            ecs.update_sprite_alpha(p, 0.82 * alpha);
         }
-        if let Some(e) = self.panel.take() {
-            ecs.delete_entity(e);
-        }
-        if let Some(e) = self.title.take() {
-            ecs.delete_entity(e);
-        }
-        for e in self.icons.drain(..) {
-            ecs.delete_entity(e);
-        }
-        for e in self.texts.drain(..) {
-            ecs.delete_entity(e);
-        }
-        if let Some(e) = self.button.take() {
-            ecs.delete_entity(e);
-        }
-        if let Some(e) = self.button_label.take() {
-            ecs.delete_entity(e);
-        }
+        if let Some(p) = self.skip_bg { ecs.update_sprite_alpha(p, 0.55 * alpha); }
+        if let Some(p) = self.hide_bg { ecs.update_sprite_alpha(p, 0.55 * alpha); }
     }
 
-    /// Синусоидальное покачивание панели по вертикали. Сдвиг считается как
-    /// приращение к текущим позициям, поэтому все элементы панели двигаются
-    /// синхронно и не «разъезжаются» при смене амплитуды.
-    pub fn sin_panel_move(&mut self, ecs: &mut EcsAdapter, dt: f32) {
-        // dt клампим, чтобы после фриза окна панель не прыгала.
-        self.sway_time += dt.clamp(0.0, 0.1);
-        let target = TUTORIAL_SWAY_AMPLITUDE * (self.sway_time * TUTORIAL_SWAY_SPEED).sin();
-        let delta = target - self.sway_offset;
-        self.sway_offset = target;
-        if delta.abs() < f32::EPSILON {
-            return;
-        }
-
-        let mut entities: Vec<Entity> = Vec::with_capacity(4 + self.icons.len() + self.texts.len());
-        entities.extend(self.panel);
-        entities.extend(self.title);
-        entities.extend(self.icons.iter().copied());
-        entities.extend(self.texts.iter().copied());
-        entities.extend(self.button);
-        entities.extend(self.button_label);
-
-        for e in entities {
-            let (x, y) = ecs.get_transform_position(e);
-            ecs.update_transform_position(e, x, y + delta);
-        }
-    }
 }

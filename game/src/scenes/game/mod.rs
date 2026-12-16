@@ -137,9 +137,8 @@ pub struct GameScene {
     particles: crate::ecs::particles::ParticleSystem,
     // Сезон, для которого сейчас играет фоновая музыка
     music_season: Option<crate::ecs::components::Season>,
-    // Мини-туториал: панель «как играть» на новой игре и флаг «уже показан»
+    // Мини-туториал: интерактивная карточка «как играть»
     tutorial: tutorial::Tutorial,
-    tutorial_shown: bool,
     // Применение сохранённой настройки VSync при входе в игру (первый кадр)
     pending_vsync: Option<bool>,
     // Сделка с Питером: конкурента можно выкупить за $300.
@@ -225,7 +224,6 @@ impl GameScene {
             particles: crate::ecs::particles::ParticleSystem::new(),
             music_season: None,
             tutorial: tutorial::Tutorial::new(),
-            tutorial_shown: false,
             pending_vsync: None,
             peter_deal_paid: false,
             peter_deal: None,
@@ -240,6 +238,127 @@ impl GameScene {
         queue: &wgpu::Queue,
     ) {
         self.hud.show_loading(ecs, text_renderer, device, queue);
+    }
+
+
+
+    fn has_object_named(ecs: &crate::EcsAdapter, name: &str) -> bool {
+        let groups = ecs.world.read_resource::<crate::ecs::components::GroupInfoResource>();
+        groups
+            .groups
+            .values()
+            .any(|g| g.name == name && g.origin == cys_engine::ecs::ObjectOrigin::Player)
+    }
+
+    fn has_player_objects(ecs: &crate::EcsAdapter) -> bool {
+        let groups = ecs.world.read_resource::<crate::ecs::components::GroupInfoResource>();
+        groups
+            .groups
+            .values()
+            .any(|g| g.origin == cys_engine::ecs::ObjectOrigin::Player)
+    }
+
+    fn rack_has_food(ecs: &crate::EcsAdapter) -> bool {
+        use specs::WorldExt;
+        let groups = ecs.world.read_resource::<crate::ecs::components::GroupInfoResource>();
+        let foods = ecs.world.read_storage::<crate::ecs::components::FoodStorage>();
+        for g in groups.groups.values() {
+            if g.name == "rack" {
+                if let Some(&e) = g.entities.first() {
+                    if let Some(f) = foods.get(e) {
+                        if f.food_count > 0 { return true; }
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    fn tick_tutorial(
+        &mut self,
+        ecs: &mut crate::EcsAdapter,
+        text_renderer: &mut crate::ui::text_renderer::TextRenderer,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        input: &dyn crate::input::platform::InputSource,
+        window_size: (f32, f32),
+        dt: f32,
+    ) {
+        // Auto-show once on a fresh empty shop level.
+        if !self.tutorial.is_done() && !self.tutorial.is_dismissed() && !self.tutorial.is_visible()
+            && self.current_level == 0
+            && !self.bankrupt && !self.settings.open && !self.mods.open && !self.shop.open && !self.weather.open
+        {
+            let has_player_objects = Self::has_player_objects(ecs);
+            let total_food = ecs.world.read_resource::<crate::ecs::components::TotalFood>().0;
+            if !has_player_objects && total_food == 0 {
+                self.tutorial.show();
+            }
+        }
+
+        if !self.tutorial.is_visible() {
+            return;
+        }
+
+        // Handle card button clicks (do not block rest of game)
+        if let Some((mx, my)) = input.cursor() {
+            let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
+            if input.mouse_pressed(winit::event::MouseButton::Left) {
+                if self.tutorial.handle_click(ecs, wx, wy) {
+                    // persist "don't auto-show again" for skip/hide
+                    if self.tutorial.is_dismissed() {
+                        if let Some(id) = self.world_id { self.save_to_disk(ecs, id); }
+                    }
+                    return;
+                }
+            }
+        }
+
+        // Evaluate completion / auto-advance (skip already satisfied steps)
+        if self.tutorial.current_step() != tutorial::Step::Done {
+            let has_box = Self::has_object_named(ecs, "box");
+            let has_rack = Self::has_object_named(ecs, "rack");
+            let has_cassa = Self::has_object_named(ecs, "cassa");
+            let total_food = ecs.world.read_resource::<crate::ecs::components::TotalFood>().0;
+            let rack_fed = Self::rack_has_food(ecs);
+
+            // determine first unmet step
+            let next = if !has_box {
+                tutorial::Step::PlaceBox
+            } else if total_food <= 0 && !rack_fed && !has_cassa {
+                // food not taken yet (and not already moved onward)
+                tutorial::Step::TakeFood
+            } else if !rack_fed && !has_cassa {
+                // food taken but rack not fed (and no cassa yet as a strong hint still)
+                tutorial::Step::FillRack
+            } else if !has_cassa {
+                // rack fed or player progressed; require cassa
+                // but if rack never existed, nudge to place rack first via FillRack step text still makes sense only when rack exists
+                if !has_rack && !rack_fed {
+                    tutorial::Step::FillRack
+                } else {
+                    tutorial::Step::PlaceCassa
+                }
+            } else {
+                tutorial::Step::Done
+            };
+
+            let prev = self.tutorial.current_step();
+            if next == tutorial::Step::Done {
+                self.tutorial.complete();
+                self.tutorial.hide(ecs);
+                crate::audio::play("coin");
+                if let Some(id) = self.world_id { self.save_to_disk(ecs, id); }
+                return;
+            } else if next != prev {
+                self.tutorial.set_step(next);
+                crate::audio::play("click");
+            }
+        }
+
+        // Render/update card
+        self.tutorial.sync(ecs, text_renderer, device, queue);
+        self.tutorial.tick_anim(ecs, dt);
     }
 
     fn hide_loading(&mut self, ecs: &mut crate::EcsAdapter) {
@@ -628,7 +747,6 @@ impl Scene for GameScene {
         self.weather_fx.reset();
         self.particles.reset(ecs);
         self.tutorial = tutorial::Tutorial::new();
-        self.tutorial_shown = false;
         self.peter_deal_paid = false;
         self.peter_deal = None;
         crate::audio::stop_ambient();
@@ -736,39 +854,8 @@ impl Scene for GameScene {
         let dt = (now - self.last_frame).as_secs_f64().min(MAX_FRAME_DT);
         self.last_frame = now;
 
-        // --- Мини-туториал: панель «как играть» в пустом магазине ---
-        if self.tutorial.is_open() {
-            self.tutorial.sin_panel_move(ecs, dt as f32);
-
-            // Закрытие по «Got it!» / клику вне панели / Escape.
-            if let Some((mx, my)) = input.cursor() {
-                let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
-                if input.mouse_pressed(winit::event::MouseButton::Left)
-                    && (self.tutorial.button_hit(wx, wy) || !self.tutorial.panel_hit(wx, wy))
-                {
-                    self.tutorial.close(ecs);
-                    crate::audio::play("click");
-                }
-            }
-            if input.key_pressed(winit::keyboard::KeyCode::Escape) {
-                self.tutorial.close(ecs);
-                crate::audio::play("click");
-            }
-            return SceneAction::None;
-        }
-        // Показываем один раз сессию, только если в магазине ещё ничего нет.
-        if !self.tutorial_shown && self.current_level == 0 {
-            let empty = ecs
-                .world
-                .read_resource::<crate::ecs::components::GroupInfoResource>()
-                .groups
-                .is_empty();
-            if empty {
-                self.tutorial.open(ecs, text_renderer, device, queue);
-                self.tutorial_shown = true;
-                return SceneAction::None;
-            }
-        }
+        // --- Интерактивный туториал (без паузы) ---
+        self.tick_tutorial(ecs, text_renderer, device, queue, input, window_size, dt as f32);
 
         // --- Аренда магазина (экономическая нагрузка; на паузе не списывается) ---
         if !self.bankrupt && !self.settings.open && !self.mods.open {

@@ -331,6 +331,8 @@ impl GameScene {
             shop_owned: Vec<String>,
             #[serde(default)]
             peter_deal_paid: bool,
+            #[serde(default)]
+            tutorial_done: bool,
         }
         let mut levels = HashMap::new();
         // Сериализуем состояния всех уровней в транспортные структуры
@@ -395,6 +397,7 @@ impl GameScene {
                 .0
                 .clone(),
             peter_deal_paid: self.peter_deal_paid,
+            tutorial_done: self.tutorial.is_done(),
         };
         if let Ok(json) = serde_json::to_string_pretty(&data) {
             let path = crate::save::world_save_path(world_id);
@@ -460,6 +463,8 @@ impl GameScene {
             shop_owned: Vec<String>,
             #[serde(default)]
             peter_deal_paid: bool,
+            #[serde(default)]
+            tutorial_done: bool,
         }
         let data: Data = match serde_json::from_str(&content) {
             Ok(d) => d,
@@ -486,6 +491,7 @@ impl GameScene {
         self.current_level = data.current_level;
         ecs.current_level = data.current_level;
         self.peter_deal_paid = data.peter_deal_paid;
+        self.tutorial.set_done(data.tutorial_done);
 
         // Преобразуем декодированные состояния обратно во внутренний формат
         self.level_states.clear();

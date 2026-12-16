@@ -34,30 +34,30 @@ impl Step {
 
 struct StepDef {
     icon: &'static str,
-    title: &'static str,
-    hint: &'static str,
+    title_key: &'static str,
+    hint_key: &'static str,
 }
 
 const STEPS: [StepDef; 4] = [
     StepDef {
         icon: "assets/tex/ui/icon_slots/icon_slots_object/regular/box.png",
-        title: "Place a Box",
-        hint: "Select Box and place it (LMB)",
+        title_key: "tut_place_box",
+        hint_key: "tut_place_box_hint",
     },
     StepDef {
         icon: "assets/tex/ui/icon_slots/icon_slots_object/regular/box.png",
-        title: "Take Food",
-        hint: "Click the Box in interact mode",
+        title_key: "tut_take_food",
+        hint_key: "tut_take_food_hint",
     },
     StepDef {
         icon: "assets/tex/ui/icon_slots/icon_slots_object/regular/rack.png",
-        title: "Fill a Rack",
-        hint: "Click a Rack to move Food onto it",
+        title_key: "tut_fill_rack",
+        hint_key: "tut_fill_rack_hint",
     },
     StepDef {
         icon: "assets/tex/ui/icon_slots/icon_slots_object/regular/cassa.png",
-        title: "Place a Cassa",
-        hint: "Place a Cassa so shoppers can pay",
+        title_key: "tut_place_cassa",
+        hint_key: "tut_place_cassa_hint",
     },
 ];
 
@@ -101,6 +101,7 @@ pub struct Tutorial {
     anim_t: f32,
     // track shown content to avoid redundant text rebuilds
     shown_step: Option<Step>,
+    shown_lang: crate::i18n::Lang,
 }
 
 impl Tutorial {
@@ -121,6 +122,7 @@ impl Tutorial {
             hide_label: None,
             anim_t: 0.0,
             shown_step: None,
+            shown_lang: crate::i18n::current(),
         }
     }
 
@@ -256,7 +258,8 @@ impl Tutorial {
             return;
         }
 
-        let needs_rebuild = self.panel.is_none() || self.shown_step != Some(self.step);
+        let lang = crate::i18n::current();
+        let needs_rebuild = self.panel.is_none() || self.shown_step != Some(self.step) || self.shown_lang != lang;
         if !needs_rebuild {
             return;
         }
@@ -270,8 +273,8 @@ impl Tutorial {
 
         let (title_text, hint_text, icon_path, progress_text, title_color) = if self.step == Step::Done {
             (
-                "Store is ready!".to_string(),
-                "You can earn money now.".to_string(),
+                crate::i18n::tr("tut_done").to_string(),
+                crate::i18n::tr("tut_done_hint").to_string(),
                 "assets/tex/ui/icon_slots/icon_slots_object/regular/cassa.png".to_string(),
                 "4/4  Done".to_string(),
                 GREEN,
@@ -280,8 +283,8 @@ impl Tutorial {
             let i = self.step.index();
             let def = &STEPS[i];
             (
-                def.title.to_string(),
-                def.hint.to_string(),
+                crate::i18n::tr(def.title_key).to_string(),
+                crate::i18n::tr(def.hint_key).to_string(),
                 def.icon.to_string(),
                 format!("{}/4", i + 1),
                 GOLD,
@@ -309,7 +312,7 @@ impl Tutorial {
             ecs.update_sprite_alpha(hide_bg, 0.55);
             ecs.update_transform_z(hide_bg, Z_UI_DIALOG);
             self.hide_bg = Some(hide_bg);
-            let hide_label = tr.add_text(ecs, device, queue, "Hide", 28.0, HIDE_X, HIDE_Y, 1.2, 1.0, WHITE);
+            let hide_label = tr.add_text(ecs, device, queue, crate::i18n::tr("hide"), 28.0, HIDE_X, HIDE_Y, 1.2, 1.0, WHITE);
             ecs.update_transform_z(hide_label, Z_UI_DIALOG_TEXT);
             self.hide_label = Some(hide_label);
 
@@ -317,7 +320,7 @@ impl Tutorial {
             ecs.update_sprite_alpha(skip_bg, 0.55);
             ecs.update_transform_z(skip_bg, Z_UI_DIALOG);
             self.skip_bg = Some(skip_bg);
-            let skip_label = tr.add_text(ecs, device, queue, "Skip", 28.0, SKIP_X, SKIP_Y, 1.2, 1.0, WHITE);
+            let skip_label = tr.add_text(ecs, device, queue, crate::i18n::tr("skip"), 28.0, SKIP_X, SKIP_Y, 1.2, 1.0, WHITE);
             ecs.update_transform_z(skip_label, Z_UI_DIALOG_TEXT);
             self.skip_label = Some(skip_label);
         }

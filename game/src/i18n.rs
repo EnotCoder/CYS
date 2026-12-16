@@ -42,6 +42,20 @@ pub fn set_current(lang: Lang) {
     *LANG.lock().unwrap() = lang;
 }
 
+pub fn item_name(name: &str) -> String {
+    let key = format!("item_{}", name);
+    let t = tr(&key);
+    if t == "???" {
+        let mut display = name.replace('_', " ");
+        if let Some(c) = display.get_mut(0..1) {
+            c.make_ascii_uppercase();
+        }
+        display
+    } else {
+        t.to_string()
+    }
+}
+
 pub fn tr(key: &str) -> &'static str {
     match (current(), key) {
         // Menu
@@ -61,6 +75,8 @@ pub fn tr(key: &str) -> &'static str {
         (_, "create") => "Create",
         (Lang::Ru, "enter_world_name") => "Введите имя мира",
         (_, "enter_world_name") => "Enter world name",
+        (Lang::Ru, "select_world") => "Выбор мира",
+        (_, "select_world") => "Select World",
         (Lang::Ru, "no_save_files") => "Нет сохранений",
         (_, "no_save_files") => "No save files",
         (Lang::Ru, "delete_world") => "Удалить мир?",
@@ -153,6 +169,74 @@ pub fn tr(key: &str) -> &'static str {
         (_, "peters_shop") => "Peter's Shop",
         (Lang::Ru, "run_street") => "Теперь эта улица твоя.",
         (_, "run_street") => "You run this street now.",
+
+        // Item names
+        (Lang::Ru, "item_box") => "Коробка",
+        (_, "item_box") => "Box",
+        (Lang::Ru, "item_box2") => "Коробка 2",
+        (_, "item_box2") => "Box 2",
+        (Lang::Ru, "item_cassa") => "Касса",
+        (_, "item_cassa") => "Cassa",
+        (Lang::Ru, "item_rack") => "Стеллаж",
+        (_, "item_rack") => "Rack",
+        (Lang::Ru, "item_sink") => "Раковина",
+        (_, "item_sink") => "Sink",
+        (Lang::Ru, "item_bedside_table") => "Тумбочка",
+        (_, "item_bedside_table") => "Bedside table",
+        (Lang::Ru, "item_table") => "Стол",
+        (_, "item_table") => "Table",
+        (Lang::Ru, "item_fridge") => "Холодильник",
+        (_, "item_fridge") => "Fridge",
+        (Lang::Ru, "item_conditioner") => "Кондиционер",
+        (_, "item_conditioner") => "Conditioner",
+        (Lang::Ru, "item_floor") => "Пол",
+        (_, "item_floor") => "Floor",
+        (Lang::Ru, "item_carpet_blue") => "Синий ковёр",
+        (_, "item_carpet_blue") => "Blue carpet",
+        (Lang::Ru, "item_carpet_white") => "Белый ковёр",
+        (_, "item_carpet_white") => "White carpet",
+        (Lang::Ru, "item_carpet_black") => "Чёрный ковёр",
+        (_, "item_carpet_black") => "Black carpet",
+        (Lang::Ru, "item_carpet_red") => "Красный ковёр",
+        (_, "item_carpet_red") => "Red carpet",
+        (Lang::Ru, "item_carpet_green") => "Зелёный ковёр",
+        (_, "item_carpet_green") => "Green carpet",
+        (Lang::Ru, "item_carpet_funny_1") => "Весёлый ковёр 1",
+        (_, "item_carpet_funny_1") => "Funny carpet 1",
+        (Lang::Ru, "item_carpet_funny_2") => "Весёлый ковёр 2",
+        (_, "item_carpet_funny_2") => "Funny carpet 2",
+        (Lang::Ru, "item_wall_blue") => "Синяя стена",
+        (_, "item_wall_blue") => "Blue wall",
+        (Lang::Ru, "item_wall_white") => "Белая стена",
+        (_, "item_wall_white") => "White wall",
+        (Lang::Ru, "item_wall_red") => "Красная стена",
+        (_, "item_wall_red") => "Red wall",
+        (Lang::Ru, "item_wall_green") => "Зелёная стена",
+        (_, "item_wall_green") => "Green wall",
+        (Lang::Ru, "item_lamp_1") => "Лампа",
+        (_, "item_lamp_1") => "Lamp",
+        (Lang::Ru, "item_lamp_2") => "Лампа 2",
+        (_, "item_lamp_2") => "Lamp 2",
+        (Lang::Ru, "item_pink_clock") => "Розовые часы",
+        (_, "item_pink_clock") => "Pink clock",
+        (Lang::Ru, "item_chair_blue") => "Синий стул",
+        (_, "item_chair_blue") => "Blue chair",
+        (Lang::Ru, "item_grafity") => "Граффити",
+        (_, "item_grafity") => "Graffiti",
+        (Lang::Ru, "item_palette") => "Палитра",
+        (_, "item_palette") => "Palette",
+        (Lang::Ru, "item_picture") => "Картина",
+        (_, "item_picture") => "Picture",
+        (Lang::Ru, "item_trash") => "Мусорка",
+        (_, "item_trash") => "Trash can",
+        (Lang::Ru, "item_big_plant") => "Большое растение",
+        (_, "item_big_plant") => "Big plant",
+        (Lang::Ru, "item_small_plant") => "Маленькое растение",
+        (_, "item_small_plant") => "Small plant",
+        (Lang::Ru, "item_tv") => "Телевизор",
+        (_, "item_tv") => "TV",
+        (Lang::Ru, "item_water_dispenser") => "Кулер",
+        (_, "item_water_dispenser") => "Water dispenser",
 
         _ => "???",
     }

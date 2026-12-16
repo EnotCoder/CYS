@@ -77,6 +77,7 @@ impl App {
         {
             let s = cys_game::save::load_settings();
             *cys_game::save::SETTINGS.lock().unwrap() = s.clone();
+            cys_game::save::apply_language_from_settings(&s);
             cys_engine::audio::set_music_enabled(s.music);
             cys_engine::audio::set_sfx_enabled(s.sfx);
             // on_enter у стартовой сцены не вызывается, поэтому музыку меню

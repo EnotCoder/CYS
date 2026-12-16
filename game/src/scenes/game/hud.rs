@@ -134,7 +134,7 @@ impl GameHud {
             queue,
             self.loading_text,
             self.loading_key,
-            "Loading...",
+            crate::i18n::tr("loading"),
             64.0,
             0.0,
             0.0,

@@ -723,6 +723,7 @@ impl Scene for GameScene {
         self.mods = crate::ui::mods::Mods::new();
         // Применяем сохранённые настройки (VSync, зум, звук) к панели настроек.
         let saved = crate::save::SETTINGS.lock().unwrap().clone();
+        crate::save::apply_language_from_settings(&saved);
         self.settings.apply_saved(&saved);
         self.pending_vsync = if saved.vsync { None } else { Some(false) };
         self.hud.reset();
@@ -905,7 +906,7 @@ impl Scene for GameScene {
                         ecs,
                         device,
                         queue,
-                        "BANKRUPT",
+                        crate::i18n::tr("bankrupt"),
                         FONT_SIZE_LOGO,
                         0.0,
                         2.0,
@@ -919,7 +920,7 @@ impl Scene for GameScene {
                         ecs,
                         device,
                         queue,
-                        "Tap the button to return to menu",
+                        crate::i18n::tr("bankrupt_hint"),
                         FONT_SIZE_BTN,
                         0.0,
                         0.5,
@@ -946,11 +947,11 @@ impl Scene for GameScene {
                         ecs,
                         device,
                         queue,
-                        "Menu",
+                        crate::i18n::tr("back_to_menu"),
                         FONT_SIZE_BTN,
                         crate::core::constants::BANKRUPT_BTN_X,
                         crate::core::constants::BANKRUPT_BTN_Y,
-                        3.0,
+                        3.2,
                         1.0,
                         WHITE,
                     );

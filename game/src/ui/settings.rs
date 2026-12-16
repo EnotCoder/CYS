@@ -66,6 +66,12 @@ pub struct Settings {
     shader_index: usize,
     /// Флаг смены шейдера в этом кадре.
     pub shader_changed: bool,
+    /// Язык
+    lang_label: Option<Entity>,
+    lang_label_key: Option<u64>,
+    lang_us: Option<Entity>,
+    lang_ru: Option<Entity>,
+    pub language_changed: bool,
     /// Кнопка открытия окна модов
     mods_button: Button,
     /// Флаг запроса окна модов, устанавливается по клику на mods_button
@@ -86,17 +92,23 @@ impl Settings {
     const SELECTOR_ARROW_SIZE: f32 = 0.45;
     const SELECTOR_LEFT_X: f32 = 0.70;
     const SELECTOR_RIGHT_X: f32 = 3.50;
-    const PACK_ROW_Y: f32 = 0.10;
-    const SHADER_ROW_Y: f32 = -0.60;
+    const PACK_ROW_Y: f32 = 0.35;
+    const SHADER_ROW_Y: f32 = -0.30;
+    const LANG_ROW_Y: f32 = -0.90;
+    const LANG_US_X: f32 = 1.65;
+    const LANG_RU_X: f32 = 2.60;
+    const LANG_FLAG_W: f32 = 0.75;
+    const LANG_FLAG_H: f32 = 0.5;
 
     pub fn new() -> Self {
+        let _lang = crate::i18n::current();
         Self {
             open: false,
-            panel: Panel::new(0.0, 0.0, 9.0, 6.0, 0.85),
+            panel: Panel::new(0.0, 0.0, 9.0, 6.8, 0.85),
             title: None,
-            vsync: Checkbox::new(-1.4, 1.6, "Vertical Sync", true),
+            vsync: Checkbox::new(-1.4, 1.7, crate::i18n::tr("vertical_sync"), true),
             vsync_toggled: false,
-            zoom_speed: Slider::new(-0.1, 0.8, "Zoom Speed", 0.02, 0.3, 0.1),
+            zoom_speed: Slider::new(-0.1, 1.0, crate::i18n::tr("zoom_speed"), 0.02, 0.3, 0.1),
             zoom_speed_changed: false,
             pack_prev: Button::textured(
                 Self::SELECTOR_LEFT_X,
@@ -158,13 +170,18 @@ impl Settings {
             shader_list: crate::core::shader_pack::list(),
             shader_index: 0,
             shader_changed: false,
-            music: Checkbox::new(-1.4, -1.30, "Game music", true),
-            sfx: Checkbox::new(-1.4, -1.90, "Sound Effects", true),
+            music: Checkbox::new(-1.4, -1.50, crate::i18n::tr("game_music"), true),
+            sfx: Checkbox::new(-1.4, -2.05, crate::i18n::tr("sound_effects"), true),
             music_toggled: false,
             sfx_toggled: false,
-            mods_button: Button::new(-1.5, -2.55, 2.6, 0.7, "Mods..."),
+            lang_label: None,
+            lang_label_key: None,
+            lang_us: None,
+            lang_ru: None,
+            language_changed: false,
+            mods_button: Button::new(-1.5, -2.75, 2.6, 0.65, crate::i18n::tr("mods_button")),
             mods_requested: false,
-            menu_button: Button::new(1.6, -2.55, 2.6, 0.7, "Back to menu"),
+            menu_button: Button::new(1.6, -2.75, 2.6, 0.65, crate::i18n::tr("back_to_menu")),
             show_menu_button: true,
             menu_requested: false,
             anim: PanelAnim::new(),
@@ -313,6 +330,56 @@ impl Settings {
         self.shader_value_key = key;
     }
 
+    fn update_language_highlight(&self, ecs: &mut EcsAdapter) {
+        let lang = crate::i18n::current();
+        if let Some(e) = self.lang_us {
+            let active = lang == crate::i18n::Lang::En;
+            ecs.update_sprite_alpha(e, if active { 1.0 } else { 0.45 });
+            ecs.update_sprite_scale(e, if active { 1.08 } else { 1.0 });
+        }
+        if let Some(e) = self.lang_ru {
+            let active = lang == crate::i18n::Lang::Ru;
+            ecs.update_sprite_alpha(e, if active { 1.0 } else { 0.45 });
+            ecs.update_sprite_scale(e, if active { 1.08 } else { 1.0 });
+        }
+    }
+
+    fn rebuild_labels_for_language(
+        &mut self,
+        ecs: &mut EcsAdapter,
+        tr: &mut TextRenderer,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) {
+        self.apply_language_labels();
+        // Recreate controls with new labels
+        destroy_checkbox(ecs, &mut self.vsync);
+        create_checkbox(ecs, tr, device, queue, &mut self.vsync);
+        destroy_slider(ecs, &mut self.zoom_speed);
+        create_slider(ecs, tr, device, queue, &mut self.zoom_speed);
+        destroy_checkbox(ecs, &mut self.music);
+        create_checkbox(ecs, tr, device, queue, &mut self.music);
+        destroy_checkbox(ecs, &mut self.sfx);
+        create_checkbox(ecs, tr, device, queue, &mut self.sfx);
+        destroy_button(ecs, &mut self.mods_button);
+        create_button(ecs, tr, device, queue, &mut self.mods_button);
+        if self.show_menu_button {
+            destroy_button(ecs, &mut self.menu_button);
+            create_button(ecs, tr, device, queue, &mut self.menu_button);
+        }
+        // labels
+        let (label, key) = tr.set_text(ecs, device, queue, self.pack_label, self.pack_label_key, crate::i18n::tr("texture_pack"), 44.0, -2.35, Self::PACK_ROW_Y, 2.8, 1.2, WHITE);
+        self.pack_label = label; self.pack_label_key = key;
+        let (label, key) = tr.set_text(ecs, device, queue, self.shader_label, self.shader_label_key, crate::i18n::tr("shader"), 44.0, -2.35, Self::SHADER_ROW_Y, 2.8, 1.2, WHITE);
+        self.shader_label = label; self.shader_label_key = key;
+        let (label, key) = tr.set_text(ecs, device, queue, self.lang_label, self.lang_label_key, crate::i18n::tr("language"), 44.0, -2.35, Self::LANG_ROW_Y, 2.8, 1.2, WHITE);
+        self.lang_label = label; self.lang_label_key = key;
+        if let Some(ent) = self.title.take() { ecs.delete_entity(ent); }
+        let title = tr.add_text(ecs, device, queue, crate::i18n::tr("settings"), 64.0, 0.0, 2.8, 4.5, 2.0, WHITE);
+        self.title = Some(title);
+        self.update_language_highlight(ecs);
+    }
+
     fn cycle_shader(
         &mut self,
         delta: i32,
@@ -442,33 +509,19 @@ impl Settings {
         if self.show_menu_button {
             destroy_button(ecs, &mut self.menu_button);
         }
-        if let Some(ent) = self.pack_label.take() {
-            ecs.delete_entity(ent);
-        }
-        if let Some(key) = self.pack_label_key.take() {
-            ecs.sprite_cache.remove(&key);
-        }
-        if let Some(ent) = self.pack_value.take() {
-            ecs.delete_entity(ent);
-        }
-        if let Some(key) = self.pack_value_key.take() {
-            ecs.sprite_cache.remove(&key);
-        }
-        if let Some(ent) = self.shader_label.take() {
-            ecs.delete_entity(ent);
-        }
-        if let Some(key) = self.shader_label_key.take() {
-            ecs.sprite_cache.remove(&key);
-        }
-        if let Some(ent) = self.shader_value.take() {
-            ecs.delete_entity(ent);
-        }
-        if let Some(key) = self.shader_value_key.take() {
-            ecs.sprite_cache.remove(&key);
-        }
-        if let Some(ent) = self.title.take() {
-            ecs.delete_entity(ent);
-        }
+        if let Some(ent) = self.pack_label.take() { ecs.delete_entity(ent); }
+        if let Some(key) = self.pack_label_key.take() { ecs.sprite_cache.remove(&key); }
+        if let Some(ent) = self.pack_value.take() { ecs.delete_entity(ent); }
+        if let Some(key) = self.pack_value_key.take() { ecs.sprite_cache.remove(&key); }
+        if let Some(ent) = self.shader_label.take() { ecs.delete_entity(ent); }
+        if let Some(key) = self.shader_label_key.take() { ecs.sprite_cache.remove(&key); }
+        if let Some(ent) = self.shader_value.take() { ecs.delete_entity(ent); }
+        if let Some(key) = self.shader_value_key.take() { ecs.sprite_cache.remove(&key); }
+        if let Some(ent) = self.lang_label.take() { ecs.delete_entity(ent); }
+        if let Some(key) = self.lang_label_key.take() { ecs.sprite_cache.remove(&key); }
+        if let Some(ent) = self.lang_us.take() { ecs.delete_entity(ent); }
+        if let Some(ent) = self.lang_ru.take() { ecs.delete_entity(ent); }
+        if let Some(ent) = self.title.take() { ecs.delete_entity(ent); }
         for cb in [&mut self.vsync, &mut self.music, &mut self.sfx] {
             cb.hover_scale = 1.0;
         }
@@ -479,6 +532,7 @@ impl Settings {
         self.sfx_toggled = false;
         self.texture_pack_changed = false;
         self.shader_changed = false;
+        self.language_changed = false;
         self.mods_requested = false;
         self.menu_requested = false;
     }
@@ -515,7 +569,7 @@ impl Settings {
             queue,
             None,
             None,
-            "Texture Pack",
+            crate::i18n::tr("texture_pack"),
             44.0,
             -2.35,
             Self::PACK_ROW_Y,
@@ -537,7 +591,7 @@ impl Settings {
             queue,
             None,
             None,
-            "Shader",
+            crate::i18n::tr("shader"),
             44.0,
             -2.35,
             Self::SHADER_ROW_Y,
@@ -548,12 +602,28 @@ impl Settings {
         self.shader_label = label;
         self.shader_label_key = key;
         self.update_shader_value(ecs, text_renderer, device, queue);
+
+        // Language row
+        let (label, key) = text_renderer.set_text(
+            ecs, device, queue, None, None,
+            crate::i18n::tr("language"), 44.0, -2.35, Self::LANG_ROW_Y, 2.8, 1.2, WHITE,
+        );
+        self.lang_label = label;
+        self.lang_label_key = key;
+        let us = ecs.add_ui_sized(Self::LANG_US_X, Self::LANG_ROW_Y, Self::LANG_FLAG_W, Self::LANG_FLAG_H, "assets/tex/ui/flags/us.png", device, queue);
+        let ru = ecs.add_ui_sized(Self::LANG_RU_X, Self::LANG_ROW_Y, Self::LANG_FLAG_W, Self::LANG_FLAG_H, "assets/tex/ui/flags/ru.png", device, queue);
+        ecs.update_transform_z(us, Z_UI_CONTROL);
+        ecs.update_transform_z(ru, Z_UI_CONTROL);
+        self.lang_us = Some(us);
+        self.lang_ru = Some(ru);
+        self.update_language_highlight(ecs);
+
         create_button(ecs, text_renderer, device, queue, &mut self.mods_button);
         if self.show_menu_button {
             create_button(ecs, text_renderer, device, queue, &mut self.menu_button);
         }
         let title = text_renderer.add_text(
-            ecs, device, queue, "Settings", 64.0, 0.0, 2.4, 4.0, 2.0, WHITE,
+            ecs, device, queue, crate::i18n::tr("settings"), 64.0, 0.0, 2.8, 4.5, 2.0, WHITE,
         );
         self.title = Some(title);
 
@@ -588,6 +658,22 @@ impl Settings {
         self.sfx.checked = s.sfx;
         self.refresh_pack_list(s.texture_pack.as_deref());
         self.refresh_shader_list(s.shader.as_deref());
+        let lang = crate::i18n::Lang::from_code(&s.language);
+        crate::i18n::set_current(lang);
+        self.apply_language_labels();
+    }
+
+    pub fn language_code(&self) -> String {
+        crate::i18n::current().code().to_string()
+    }
+
+    fn apply_language_labels(&mut self) {
+        self.vsync.label = crate::i18n::tr("vertical_sync").to_string();
+        self.zoom_speed.label = crate::i18n::tr("zoom_speed").to_string();
+        self.music.label = crate::i18n::tr("game_music").to_string();
+        self.sfx.label = crate::i18n::tr("sound_effects").to_string();
+        self.mods_button.label = crate::i18n::tr("mods_button").to_string();
+        self.menu_button.label = crate::i18n::tr("back_to_menu").to_string();
     }
 
     /// Ежекадровая анимация окна: вызывает PanelAnim и подчищает поля.
@@ -700,6 +786,25 @@ impl Settings {
             self.sfx.checked = !self.sfx.checked;
             refresh_checkbox(ecs, text_renderer, device, queue, &mut self.sfx);
             self.sfx_toggled = true;
+            crate::audio::play("click");
+            return true;
+        }
+
+        // Language flags
+        let lang_hit = |x: f32| -> bool {
+            crate::ui::system::is_clicked(input, window_size, x, Self::LANG_ROW_Y, Self::LANG_FLAG_W / 2.0 + 0.05, Self::LANG_FLAG_H / 2.0 + 0.05)
+        };
+        if lang_hit(Self::LANG_US_X) && crate::i18n::current() != crate::i18n::Lang::En {
+            crate::i18n::set_current(crate::i18n::Lang::En);
+            self.rebuild_labels_for_language(ecs, text_renderer, device, queue);
+            self.language_changed = true;
+            crate::audio::play("click");
+            return true;
+        }
+        if lang_hit(Self::LANG_RU_X) && crate::i18n::current() != crate::i18n::Lang::Ru {
+            crate::i18n::set_current(crate::i18n::Lang::Ru);
+            self.rebuild_labels_for_language(ecs, text_renderer, device, queue);
+            self.language_changed = true;
             crate::audio::play("click");
             return true;
         }

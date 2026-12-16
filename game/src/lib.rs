@@ -9,6 +9,7 @@
 pub mod core;
 pub mod data;
 pub mod ecs;
+pub mod i18n;
 pub mod input;
 pub mod npc;
 pub mod particles;

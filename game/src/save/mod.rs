@@ -138,6 +138,10 @@ pub static SELECTED_WORLD: std::sync::Mutex<WorldSelection> =
 //  Пользовательские настройки (data/settings.json) — сохраняются между запусками
 // ========================================================================
 
+fn default_language() -> String {
+    "en".to_string()
+}
+
 /// Настройки приложения, которые пишутся в data/settings.json.
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct GameSettings {
@@ -158,6 +162,9 @@ pub struct GameSettings {
     /// Включённые моды в порядке загрузки.
     #[serde(default)]
     pub mods: Vec<String>,
+    /// Язык интерфейса: "en" / "ru".
+    #[serde(default = "default_language")]
+    pub language: String,
 }
 
 impl Default for GameSettings {
@@ -170,6 +177,7 @@ impl Default for GameSettings {
             texture_pack: None,
             shader: None,
             mods: Vec::new(),
+            language: default_language(),
         }
     }
 }
@@ -204,4 +212,9 @@ pub static SETTINGS: std::sync::Mutex<GameSettings> = std::sync::Mutex::new(Game
     texture_pack: None,
     shader: None,
     mods: Vec::new(),
+    language: String::new(),
 });
+
+pub fn apply_language_from_settings(s: &GameSettings) {
+    crate::i18n::set_current(crate::i18n::Lang::from_code(&s.language));
+}

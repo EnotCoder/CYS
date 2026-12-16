@@ -135,7 +135,7 @@ fn build_rows(
                 ecs.add_ui_sized(x, y, ROW_ICON_SIZE, ROW_ICON_SIZE, icon, device, queue);
             ecs.update_transform_z(icon_ent, Z_UI_CONTROL);
             let text = if *owned {
-                "— Owned".to_string()
+                crate::i18n::tr("owned").to_string()
             } else {
                 format!("— ${}", price)
             };

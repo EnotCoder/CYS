@@ -672,6 +672,7 @@ impl GameScene {
             texture_pack: self.settings.texture_pack_id(),
             shader: self.settings.shader_id(),
             mods: crate::scripts::mods::enabled_ids(),
+            language: crate::i18n::current().code().to_string(),
         };
         *crate::save::SETTINGS.lock().unwrap() = s.clone();
         crate::save::save_settings(&s);

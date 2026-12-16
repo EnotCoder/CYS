@@ -38,10 +38,10 @@ pub struct Weather {
 }
 
 const SEASON_ICONS: [(&str, &str); 4] = [
-    ("Spring", "assets/tex/ui/time_of_year/spring.png"),
-    ("Summer", "assets/tex/ui/time_of_year/summer.png"),
-    ("Autumn", "assets/tex/ui/time_of_year/autumn.png"),
-    ("Winter", "assets/tex/ui/time_of_year/winter.png"),
+    ("spring", "assets/tex/ui/time_of_year/spring.png"),
+    ("summer", "assets/tex/ui/time_of_year/summer.png"),
+    ("autumn", "assets/tex/ui/time_of_year/autumn.png"),
+    ("winter", "assets/tex/ui/time_of_year/winter.png"),
 ];
 
 impl Weather {
@@ -127,11 +127,11 @@ impl Weather {
                 ecs,
                 device,
                 queue,
-                name,
+                crate::i18n::tr(name),
                 42.0,
                 SEASON_LABEL_X,
                 y,
-                2.5,
+                2.8,
                 1.0,
                 WHITE,
             );

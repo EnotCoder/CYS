@@ -126,6 +126,7 @@ impl MenuScene {
         let mut settings_ui = Settings::new();
         settings_ui.hide_menu_button();
         settings_ui.apply_saved(&crate::save::SETTINGS.lock().unwrap().clone());
+        crate::save::apply_language_from_settings(&crate::save::SETTINGS.lock().unwrap().clone());
 
         MenuScene {
             ready: false,
@@ -1285,6 +1286,7 @@ impl MenuScene {
             texture_pack: self.settings_ui.texture_pack_id(),
             shader: self.settings_ui.shader_id(),
             mods: crate::scripts::mods::enabled_ids(),
+            language: crate::i18n::current().code().to_string(),
         };
         *crate::save::SETTINGS.lock().unwrap() = s.clone();
         crate::save::save_settings(&s);
@@ -1365,8 +1367,12 @@ impl MenuScene {
 
         if input.key_pressed(winit::keyboard::KeyCode::Escape) || outside_click {
             crate::audio::play("click");
+            let lang_changed = self.settings_ui.language_changed;
+            self.settings_ui.language_changed = false;
+            self.settings_ui.close(ecs);
             self.state = MenuState::Main;
             self.setup_content(ecs, text_renderer, device, queue);
+            let _ = lang_changed;
         }
         SceneAction::None
     }

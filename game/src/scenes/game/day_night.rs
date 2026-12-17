@@ -73,7 +73,7 @@ impl DayNightCycle {
         self.factor(config) > 0.5
     }
 
-    /// Игровое время в формате "T:  ЧЧ:ММ" (24 часа = полный игровой цикл)
+    /// Игровое время в формате "ЧЧ:ММ" (24 часа = полный игровой цикл)
     pub fn time_string(&self, config: &BalanceConfig) -> String {
         let cycle = config.day_cycle_secs;
         let total_sec = self.elapsed % cycle;
@@ -82,6 +82,6 @@ impl DayNightCycle {
         let total_min = (total_sec / cycle * 24.0 * 60.0 + 1e-6).floor() as i32;
         let hours = (total_min / 60) % 24;
         let minutes = total_min % 60;
-        format!("T:  {:02}:{:02}", hours, minutes)
+        format!("{:02}:{:02}", hours, minutes)
     }
 }

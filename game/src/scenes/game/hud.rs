@@ -156,7 +156,7 @@ impl GameHud {
         }
     }
 
-    /// Создаёт полупрозрачную тёмную панель-подложку (угол экрана)
+    /// Создаёт панель-подложку HUD (угол экрана)
     pub fn create_info_panel(
         &mut self,
         ecs: &mut EcsAdapter,
@@ -168,12 +168,11 @@ impl GameHud {
             HUD_PANEL_Y + self.top_dy,
             HUD_PANEL_W,
             HUD_PANEL_H,
-            "assets/tex/dev_tools/black.png",
+            "assets/tex/ui/static_panel.png",
             device,
             queue,
         );
         ecs.update_transform_z(panel, Z_UI_PANEL);
-        ecs.update_sprite_alpha(panel, 0.5);
         self.info_panel = Some(panel);
     }
 
@@ -280,7 +279,7 @@ impl GameHud {
         if total_food != self.current_total_food {
             self.current_total_food = total_food;
             self.food_pulse = UI_PULSE_SECS;
-            let text = format!("Food: {}", total_food);
+            let text = total_food.to_string();
             let (entity, key) = text_renderer.set_text(
                 ecs,
                 device,
@@ -288,11 +287,11 @@ impl GameHud {
                 self.total_food_text,
                 self.total_food_key,
                 &text,
-                64.0,
+                HUD_TEXT_FONT_SIZE,
                 HUD_FOOD_X,
                 HUD_FOOD_Y + self.top_dy,
-                1.0,
-                4.0,
+                HUD_TEXT_WIDTH,
+                HUD_TEXT_OUTLINE,
                 WHITE,
             );
             self.total_food_text = entity;
@@ -301,7 +300,7 @@ impl GameHud {
         if money != self.current_money {
             self.current_money = money;
             self.money_pulse = UI_PULSE_SECS;
-            let text = format!("Money: {}", money);
+            let text = money.to_string();
             let (entity, key) = text_renderer.set_text(
                 ecs,
                 device,
@@ -309,11 +308,11 @@ impl GameHud {
                 self.money_text,
                 self.money_key,
                 &text,
-                64.0,
+                HUD_TEXT_FONT_SIZE,
                 HUD_MONEY_X,
                 HUD_MONEY_Y + self.top_dy,
-                1.0,
-                4.0,
+                HUD_TEXT_WIDTH,
+                HUD_TEXT_OUTLINE,
                 WHITE,
             );
             self.money_text = entity;
@@ -369,11 +368,11 @@ impl GameHud {
                 self.time_text,
                 self.time_key,
                 time_str,
-                64.0,
+                HUD_TEXT_FONT_SIZE,
                 HUD_TIME_X,
                 HUD_TIME_Y + self.top_dy,
-                1.0,
-                4.0,
+                HUD_TEXT_WIDTH,
+                HUD_TEXT_OUTLINE,
                 WHITE,
             );
             self.time_text = entity;

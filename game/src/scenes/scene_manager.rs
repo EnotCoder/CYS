@@ -115,7 +115,7 @@ impl SceneManager {
         self.last_fps = fps;
         self.last_top_offset = top_dy;
 
-        let fps_text = format!("FPS: {}", fps);
+        let fps_text = fps.to_string();
 
         // Удаляем старые спрайт и сущность перед вставкой новых
         if let Some(entity) = self.fps_entity.take() {
@@ -130,17 +130,20 @@ impl SceneManager {
             device,
             queue,
             &fps_text,
-            64.0,
-            HUD_PANEL_X,
-            4.0 + top_dy,
-            1.0,
-            4.0,
+            HUD_TEXT_FONT_SIZE,
+            HUD_FPS_X,
+            HUD_FPS_Y + top_dy,
+            HUD_TEXT_WIDTH,
+            HUD_TEXT_OUTLINE,
             WHITE,
         );
 
         self.fps_entity = Some(entity);
         self.fps_sprite_key = Some(crate::ui::text_renderer::TextRenderer::sprite_cache_key(
-            &fps_text, 24.0, 1.0, GREEN,
+            &fps_text,
+            HUD_TEXT_FONT_SIZE,
+            HUD_TEXT_OUTLINE,
+            WHITE,
         ));
     }
 

@@ -440,16 +440,21 @@ pub const FONT_SIZE_BTN: f32 = 48.0;
 pub const FONT_SIZE_LOGO: f32 = 128.0;
 
 // === HUD счётчики в основной игре (мировые координаты UI, центр=(0,0)) ===
-pub const HUD_PANEL_X: f32 = 8.0;
-pub const HUD_PANEL_Y: f32 = 3.25;
-pub const HUD_PANEL_W: f32 = 1.2;
-pub const HUD_PANEL_H: f32 = 2.2;
-pub const HUD_FOOD_X: f32 = 8.0;
-pub const HUD_FOOD_Y: f32 = 3.5;
-pub const HUD_MONEY_X: f32 = 8.0;
-pub const HUD_MONEY_Y: f32 = 3.0;
-pub const HUD_TIME_X: f32 = 8.0;
-pub const HUD_TIME_Y: f32 = 2.5;
+pub const HUD_PANEL_X: f32 = 7.8;
+pub const HUD_PANEL_Y: f32 = 2.8;
+pub const HUD_PANEL_W: f32 = 2.4;
+pub const HUD_PANEL_H: f32 = 3.1;
+pub const HUD_FOOD_X: f32 = 7.8;
+pub const HUD_FOOD_Y: f32 = 3.2;
+pub const HUD_MONEY_X: f32 = 7.8;
+pub const HUD_MONEY_Y: f32 = 2.6;
+pub const HUD_TIME_X: f32 = 7.8;
+pub const HUD_TIME_Y: f32 = 1.9;
+pub const HUD_FPS_X: f32 = 7.8;
+pub const HUD_FPS_Y: f32 = 3.9;
+pub const HUD_TEXT_FONT_SIZE: f32 = 30.0;
+pub const HUD_TEXT_WIDTH: f32 = 1.8;
+pub const HUD_TEXT_OUTLINE: f32 = 2.0;
 // Верхняя кромка HUD-панели: по ней верхняя группа UI прижимается к краю
 // экрана (см. ui_top_offset).
 pub const HUD_PANEL_TOP: f32 = HUD_PANEL_Y + HUD_PANEL_H * 0.5;

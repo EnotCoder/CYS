@@ -437,7 +437,8 @@ pub const SPLASH_FADE_IN: f64 = 0.8;
 pub const SPLASH_HOLD: f64 = 1.1;
 pub const SPLASH_FADE_OUT: f64 = 0.6;
 pub const FONT_SIZE_BTN: f32 = 48.0;
-pub const FONT_SIZE_LOGO: f32 = 128.0;
+pub const FONT_SIZE_LOGO: f32 = 64.0;
+pub const FONT_SIZE_TOOLTIP: f32 = 23.0;
 
 // === HUD счётчики в основной игре (мировые координаты UI, центр=(0,0)) ===
 pub const HUD_PANEL_X: f32 = 7.8;

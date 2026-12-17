@@ -399,7 +399,7 @@ impl GameHud {
                 let char_w = 0.14;
                 let text_w = (label.len() as f32).max(1.0) * char_w;
                 let (_, text_h) =
-                    text_renderer.text_world_size(&label, FONT_SIZE_LOGO, text_w, 4.0, WHITE);
+                    text_renderer.text_world_size(&label, FONT_SIZE_TOOLTIP, text_w, 1.0, WHITE);
                 // Подложка чуть больше текста по обеим осям
                 let pad_x = 0.10;
                 let pad_y = 0.04;
@@ -445,11 +445,11 @@ impl GameHud {
                     self.slot_tooltip_text,
                     self.slot_tooltip_text_key,
                     &label,
-                    FONT_SIZE_LOGO,
+                    FONT_SIZE_TOOLTIP,
                     tx,
                     ty,
                     text_w,
-                    4.0,
+                    1.0,
                     WHITE,
                 );
                 if let Some(e) = entity {

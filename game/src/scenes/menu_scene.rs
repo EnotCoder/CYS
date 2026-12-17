@@ -445,7 +445,7 @@ impl MenuScene {
             device,
             queue,
             crate::i18n::tr("settings"),
-            FONT_SIZE_BTN,
+            35.0,
             MENU_SETTINGS_X,
             MENU_SETTINGS_Y + 0.05,
             MENU_SETTINGS_W * 0.75,
@@ -828,17 +828,17 @@ impl MenuScene {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         text: &str,
+        font_size: f32,
         x: f32,
         y: f32,
         w: f32,
         h: f32,
         color: [u8; 3],
     ) -> Option<specs::Entity> {
-        // Удаляем старую надпись и создаём новую с другим цветом
         if let Some(old) = label {
             ecs.delete_entity(old);
         }
-        Some(text_renderer.add_text(ecs, device, queue, text, FONT_SIZE_BTN, x, y, w, h, color))
+        Some(text_renderer.add_text(ecs, device, queue, text, font_size, x, y, w, h, color))
     }
 }
 
@@ -1076,6 +1076,7 @@ impl MenuScene {
                 device,
                 queue,
                 crate::i18n::tr("play"),
+                FONT_SIZE_BTN,
                 BTN_X,
                 BTN_Y + 0.05,
                 BTN_W * 0.75,
@@ -1106,6 +1107,7 @@ impl MenuScene {
                 device,
                 queue,
                 crate::i18n::tr("settings"),
+                35.0,
                 MENU_SETTINGS_X,
                 MENU_SETTINGS_Y + 0.05,
                 MENU_SETTINGS_W * 0.75,
@@ -1129,6 +1131,7 @@ impl MenuScene {
                 device,
                 queue,
                 crate::i18n::tr("mods"),
+                FONT_SIZE_BTN,
                 MODS_X,
                 MODS_Y + 0.05,
                 MODS_W * 0.75,
@@ -1152,6 +1155,7 @@ impl MenuScene {
                 device,
                 queue,
                 crate::i18n::tr("quit"),
+                FONT_SIZE_BTN,
                 QUIT_X,
                 QUIT_Y + 0.05,
                 QUIT_W * 0.75,

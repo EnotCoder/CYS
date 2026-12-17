@@ -95,7 +95,7 @@ pub fn create_button(
     ecs.update_sprite_scale(bg, btn.hover_scale);
     btn.bg = Some(bg);
     if !btn.label.is_empty() {
-        let label = text_renderer.add_text(
+        let label = text_renderer.add_text_fit_width(
             ecs,
             device,
             queue,
@@ -190,7 +190,7 @@ pub fn create_checkbox(
     checkbox.box_entity = Some(box_ent);
     checkbox.box_sprite_key = Some(box_key);
     let lx = checkbox.x + CHECKBOX_BOX_SIZE / 2.0 + CHECKBOX_TEXT_GAP + CHECKBOX_TEXT_WIDTH / 2.0;
-    let label_ent = text_renderer.add_text(
+    let label_ent = text_renderer.add_text_fit_width(
         ecs,
         device,
         queue,
@@ -360,7 +360,7 @@ pub fn create_slider(
     slider.thumb = Some(thumb);
 
     let ly = slider.y + SLIDER_LABEL_Y_OFFSET;
-    let label = text_renderer.add_text(
+    let label = text_renderer.add_text_fit_width(
         ecs,
         device,
         queue,

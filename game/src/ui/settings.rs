@@ -375,7 +375,7 @@ impl Settings {
         let (label, key) = tr.set_text(ecs, device, queue, self.lang_label, self.lang_label_key, crate::i18n::tr("language"), 44.0, -2.35, Self::LANG_ROW_Y, 2.8, 1.2, WHITE);
         self.lang_label = label; self.lang_label_key = key;
         if let Some(ent) = self.title.take() { ecs.delete_entity(ent); }
-        let title = tr.add_text(ecs, device, queue, crate::i18n::tr("settings"), 64.0, 0.0, 2.8, 4.5, 2.0, WHITE);
+        let title = tr.add_text_fit_width(ecs, device, queue, crate::i18n::tr("settings"), 48.0, 0.0, 2.8, 3.2, 2.0, WHITE);
         self.title = Some(title);
         self.update_language_highlight(ecs);
     }
@@ -622,8 +622,8 @@ impl Settings {
         if self.show_menu_button {
             create_button(ecs, text_renderer, device, queue, &mut self.menu_button);
         }
-        let title = text_renderer.add_text(
-            ecs, device, queue, crate::i18n::tr("settings"), 64.0, 0.0, 2.8, 4.5, 2.0, WHITE,
+        let title = text_renderer.add_text_fit_width(
+            ecs, device, queue, crate::i18n::tr("settings"), 48.0, 0.0, 2.8, 3.2, 2.0, WHITE,
         );
         self.title = Some(title);
 

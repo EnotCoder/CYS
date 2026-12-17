@@ -47,7 +47,10 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 
 ### `text`, `ui`, `audio`, `ecs`
 
-- `engine/src/text/mod.rs` — technical text layer.
+- `engine/src/text/mod.rs` — technical text layer and public text API.
+- `engine/src/text/font.rs` — font loading, glyph rasterization and outline rendering.
+- `engine/src/text/layout.rs` — text sizing modes and px-to-world layout calculation.
+- `engine/src/text/style.rs` — text style and outline definitions.
 - `engine/src/text/text_input.rs` — text input field.
 - `engine/src/ui/mod.rs` — UI component module root.
 - `engine/src/ui/components.rs` — visual UI components.
@@ -63,6 +66,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 ### Root and facade
 
 - `game/src/lib.rs` — public API of the `cys_game` crate.
+- `game/src/i18n.rs` — language selection and translation lookup.
 - `game/src/core/mod.rs` — game core facade and gameplay provider initialization.
 - `game/src/core/util.rs` — gameplay utilities that depend on ECS and data.
 - `game/src/core/jobs.rs` — gameplay jobs built on `engine::assets::jobs`.

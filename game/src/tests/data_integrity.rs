@@ -593,6 +593,7 @@ fn game_settings_serde_roundtrip_preserves_all_fields() {
         texture_pack: Some("neon".to_string()),
         shader: Some("crt".to_string()),
         mods: vec!["double_money".to_string(), "big_shop".to_string()],
+        language: "ru".to_string(),
     };
     let json = serde_json::to_string(&s).unwrap();
     let back: GameSettings = serde_json::from_str(&json).unwrap();
@@ -636,6 +637,7 @@ fn settings_apply_saved_clamps_zoom_speed() {
         texture_pack: None,
         shader: None,
         mods: Vec::new(),
+        language: "en".to_string(),
     });
     assert!(!settings.vsync.checked);
     assert!(!settings.music.checked);
@@ -650,6 +652,7 @@ fn settings_apply_saved_clamps_zoom_speed() {
         texture_pack: None,
         shader: None,
         mods: Vec::new(),
+        language: "en".to_string(),
     });
     assert!(settings.vsync.checked);
     assert_eq!(settings.zoom_speed.value, lo);

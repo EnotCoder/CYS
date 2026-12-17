@@ -509,12 +509,11 @@ impl Console {
         let (iw, _) =
             text_renderer.text_world_size(&input_line, FONT_SIZE_BTN, Self::TEXT_MAX_W, 1.0, GREEN);
         let input_x = Self::TEXT_LEFT + iw / 2.0;
-        let (ie, ik) = text_renderer.set_text(
+        let handle = text_renderer.set_text_fit_width(
             ecs,
             device,
             queue,
-            self.input_text,
-            self.input_key,
+            crate::ui::text_renderer::TextHandle::new(self.input_text, self.input_key),
             &input_line,
             FONT_SIZE_BTN,
             input_x,
@@ -523,6 +522,7 @@ impl Console {
             1.0,
             GREEN,
         );
+        let (ie, ik) = (handle.entity, handle.key);
         self.input_text = ie;
         self.input_key = ik;
         if let Some(e) = self.input_text {
@@ -548,12 +548,11 @@ impl Console {
             let (ow, _) =
                 text_renderer.text_world_size(display, FONT_SIZE_BTN, Self::TEXT_MAX_W, 1.0, WHITE);
             let output_x = Self::TEXT_LEFT + ow / 2.0;
-            let (oe, ok) = text_renderer.set_text(
+            let handle = text_renderer.set_text_fit_width(
                 ecs,
                 device,
                 queue,
-                self.output_text[i],
-                self.output_key[i],
+                crate::ui::text_renderer::TextHandle::new(self.output_text[i], self.output_key[i]),
                 display,
                 FONT_SIZE_BTN,
                 output_x,
@@ -562,6 +561,7 @@ impl Console {
                 1.0,
                 WHITE,
             );
+            let (oe, ok) = (handle.entity, handle.key);
             self.output_text[i] = oe;
             self.output_key[i] = ok;
             if let Some(e) = self.output_text[i] {

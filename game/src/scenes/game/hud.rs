@@ -156,7 +156,7 @@ impl GameHud {
         }
     }
 
-    /// Создаёт панель-подложку HUD (угол экрана)
+    /// Создаёт панель-подложку
     pub fn create_info_panel(
         &mut self,
         ecs: &mut EcsAdapter,
@@ -168,11 +168,12 @@ impl GameHud {
             HUD_PANEL_Y + self.top_dy,
             HUD_PANEL_W,
             HUD_PANEL_H,
-            "assets/tex/ui/static_panel.png",
+            "assets/tex/dev_tools/black.png",
             device,
             queue,
         );
         ecs.update_transform_z(panel, Z_UI_PANEL);
+        ecs.update_sprite_alpha(panel, 0.5);
         self.info_panel = Some(panel);
     }
 

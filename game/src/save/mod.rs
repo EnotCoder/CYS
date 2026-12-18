@@ -218,3 +218,14 @@ pub static SETTINGS: std::sync::Mutex<GameSettings> = std::sync::Mutex::new(Game
 pub fn apply_language_from_settings(s: &GameSettings) {
     crate::i18n::set_current(crate::i18n::Lang::from_code(&s.language));
 }
+
+/// Single entry point for a language switch: apply it to the active i18n
+/// state, update the global settings copy and persist it immediately.
+pub fn set_language(lang: crate::i18n::Lang) {
+    crate::i18n::set_current(lang);
+    let mut settings = SETTINGS.lock().unwrap();
+    settings.language = lang.code().to_string();
+    let snapshot = settings.clone();
+    drop(settings);
+    save_settings(&snapshot);
+}

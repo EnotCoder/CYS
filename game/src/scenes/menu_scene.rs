@@ -373,7 +373,7 @@ impl MenuScene {
         let mut cb = Panel::textured(0.0, -1.0, 3.2, 0.8, 1.0, TEX_BUTTON);
         create_panel(ecs, device, queue, &mut cb);
         self.name_create_bg = Some(cb);
-        let cl = text_renderer.add_text(
+        let cl = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
@@ -383,6 +383,7 @@ impl MenuScene {
             -0.95,
             2.4,
             1.0,
+            1.0,
             BTN_TEXT_COLOR,
         );
         self.name_create_label = Some(cl);
@@ -391,15 +392,16 @@ impl MenuScene {
         let mut bb = Panel::textured(0.0, -2.2, 3.2, 0.8, 1.0, TEX_BUTTON);
         create_panel(ecs, device, queue, &mut bb);
         self.name_back_bg = Some(bb);
-        let bl = text_renderer.add_text(
+        let bl = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
-            "Back",
+            crate::i18n::tr("back"),
             FONT_SIZE_BTN,
             0.0,
             -2.15,
             2.4,
+            1.0,
             1.0,
             BTN_TEXT_COLOR,
         );
@@ -428,7 +430,7 @@ impl MenuScene {
         create_panel(ecs, device, queue, &mut mods_panel);
         let mut quit_panel = Panel::textured(QUIT_X, QUIT_Y, QUIT_W, QUIT_H, 1.0, TEX_BUTTON);
         create_panel(ecs, device, queue, &mut quit_panel);
-        let pl = text_renderer.add_text(
+        let pl = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
@@ -438,9 +440,10 @@ impl MenuScene {
             BTN_Y + 0.05,
             BTN_W * 0.75,
             1.0,
+            1.0,
             BTN_TEXT_COLOR,
         );
-        let sl = text_renderer.add_text(
+        let sl = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
@@ -450,9 +453,10 @@ impl MenuScene {
             MENU_SETTINGS_Y + 0.05,
             MENU_SETTINGS_W * 0.75,
             1.0,
+            1.0,
             BTN_TEXT_COLOR,
         );
-        let ml = text_renderer.add_text(
+        let ml = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
@@ -462,9 +466,10 @@ impl MenuScene {
             MODS_Y + 0.05,
             MODS_W * 0.75,
             1.0,
+            1.0,
             BTN_TEXT_COLOR,
         );
-        let ql = text_renderer.add_text(
+        let ql = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
@@ -473,6 +478,7 @@ impl MenuScene {
             QUIT_X,
             QUIT_Y + 0.05,
             QUIT_W * 0.75,
+            1.0,
             1.0,
             BTN_TEXT_COLOR,
         );
@@ -494,7 +500,7 @@ impl MenuScene {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) {
-        let title = text_renderer.add_text(
+        let title = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
@@ -503,6 +509,7 @@ impl MenuScene {
             0.0,
             3.7,
             7.0,
+            1.4,
             1.0,
             WHITE,
         );
@@ -511,7 +518,7 @@ impl MenuScene {
         // Кнопка «Новый мир»
         let mut nb = Panel::textured(0.0, 2.4, 3.2, 0.8, 1.0, TEX_BUTTON);
         create_panel(ecs, device, queue, &mut nb);
-        let nbl = text_renderer.add_text(
+        let nbl = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
@@ -520,6 +527,7 @@ impl MenuScene {
             0.0,
             2.45,
             2.4,
+            1.0,
             1.0,
             BTN_TEXT_COLOR,
         );
@@ -535,7 +543,7 @@ impl MenuScene {
         for w in worlds.iter().take(8) {
             let mut pb = Panel::textured(0.0, y, 3.2, 0.8, 1.0, TEX_BUTTON);
             create_panel(ecs, device, queue, &mut pb);
-            let lbl = text_renderer.add_text(
+            let lbl = text_renderer.add_text_fit(
                 ecs,
                 device,
                 queue,
@@ -544,6 +552,7 @@ impl MenuScene {
                 0.0,
                 y + 0.05,
                 2.8,
+                1.0,
                 1.0,
                 BTN_TEXT_COLOR,
             );
@@ -574,7 +583,7 @@ impl MenuScene {
         // Кнопка «Назад»
         let mut bb = Panel::textured(0.0, -3.2, 3.2, 0.8, 1.0, TEX_BUTTON);
         create_panel(ecs, device, queue, &mut bb);
-        let bbl = text_renderer.add_text(
+        let bbl = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
@@ -583,6 +592,7 @@ impl MenuScene {
             0.0,
             -3.15,
             2.4,
+            1.0,
             1.0,
             BTN_TEXT_COLOR,
         );
@@ -620,22 +630,24 @@ impl MenuScene {
         }
         self.delete_confirm_panel = Some(panel);
 
-        let message = text_renderer.add_text(
+        let message = text_renderer.add_text_fit_z(
             ecs,
             device,
             queue,
-            "Are you sure?",
+            crate::i18n::tr("delete_world"),
             FONT_SIZE_BTN,
             0.0,
             0.65,
             5.2,
             1.0,
+            1.0,
             WHITE,
+            Z_UI_DIALOG_TEXT,
         );
         ecs.update_transform_z(message, Z_UI_DIALOG_TEXT);
         self.world_misc.push(message);
 
-        let mut delete = Button::new(-1.2, -0.8, 2.0, 0.8, "Delete");
+        let mut delete = Button::new(-1.2, -0.8, 2.0, 0.8, crate::i18n::tr("delete"));
         create_button(ecs, text_renderer, device, queue, &mut delete);
         if let Some(e) = delete.bg {
             ecs.update_transform_z(e, Z_UI_DIALOG);
@@ -645,7 +657,7 @@ impl MenuScene {
         }
         self.delete_confirm_delete_btn = Some(delete);
 
-        let mut cancel = Button::new(1.2, -0.8, 2.0, 0.8, "Cancel");
+        let mut cancel = Button::new(1.2, -0.8, 2.0, 0.8, crate::i18n::tr("cancel"));
         create_button(ecs, text_renderer, device, queue, &mut cancel);
         if let Some(e) = cancel.bg {
             ecs.update_transform_z(e, Z_UI_DIALOG);
@@ -838,7 +850,7 @@ impl MenuScene {
         if let Some(old) = label {
             ecs.delete_entity(old);
         }
-        Some(text_renderer.add_text(ecs, device, queue, text, font_size, x, y, w, h, color))
+        Some(text_renderer.add_text_fit(ecs, device, queue, text, font_size, x, y, w, h, 1.0, color))
     }
 }
 
@@ -1318,8 +1330,12 @@ impl MenuScene {
             let inside = (wx - p.x).abs() <= p.w / 2.0 && (wy - p.y).abs() <= p.h / 2.0;
             outside_click = input.mouse_pressed(winit::event::MouseButton::Left) && !inside;
         }
+        let language_before = crate::i18n::current();
         self.settings_ui
             .handle_input(ecs, text_renderer, device, queue, input, window_size);
+        if crate::i18n::current() != language_before {
+            self.persist_settings();
+        }
 
         // Кнопка «Mods...» внутри настроек открывает тот же список модов
         if self.settings_ui.mods_requested {
@@ -1446,7 +1462,7 @@ impl MenuScene {
         if let Some(ref nb) = self.new_btn {
             if clicked(input, nb.x, nb.y, nb.w, nb.h) {
                 crate::audio::play("click");
-                self.name_buffer = "World".to_string();
+                self.name_buffer = crate::i18n::tr("world").to_string();
                 TEXT_INPUT.request_focus_with_text(&self.name_buffer);
                 self.state = MenuState::Naming;
                 self.setup_content(ecs, text_renderer, device, queue);

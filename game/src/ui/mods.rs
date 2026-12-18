@@ -669,19 +669,20 @@ impl Mods {
         create_panel(ecs, device, queue, &mut self.panel);
         create_panel(ecs, device, queue, &mut self.header);
         create_panel(ecs, device, queue, &mut self.divider);
-        self.title = Some(text_renderer.add_text(
-            ecs, device, queue, "Mods", 54.0, -3.55, HEADER_Y, 2.0, 1.0, GOLD,
+        self.title = Some(text_renderer.add_text_fit(
+            ecs, device, queue, crate::i18n::tr("mods"), 54.0, -3.55, HEADER_Y, 2.0, 1.0, 1.0, GOLD,
         ));
-        self.subtitle = Some(text_renderer.add_text(
+        self.subtitle = Some(text_renderer.add_text_fit(
             ecs,
             device,
             queue,
-            "Player content & Lua scripts",
+            crate::i18n::tr("mods_subtitle"),
             22.0,
             -0.2,
             HEADER_Y,
             4.4,
             0.8,
+            1.0,
             GRAY,
         ));
         self.update_header_texts(ecs, text_renderer, device, queue);

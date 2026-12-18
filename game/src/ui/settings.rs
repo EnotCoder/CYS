@@ -658,8 +658,7 @@ impl Settings {
         self.sfx.checked = s.sfx;
         self.refresh_pack_list(s.texture_pack.as_deref());
         self.refresh_shader_list(s.shader.as_deref());
-        let lang = crate::i18n::Lang::from_code(&s.language);
-        crate::i18n::set_current(lang);
+        crate::save::apply_language_from_settings(s);
         self.apply_language_labels();
     }
 
@@ -795,14 +794,14 @@ impl Settings {
             crate::ui::system::is_clicked(input, window_size, x, Self::LANG_ROW_Y, Self::LANG_FLAG_W / 2.0 + 0.05, Self::LANG_FLAG_H / 2.0 + 0.05)
         };
         if lang_hit(Self::LANG_US_X) && crate::i18n::current() != crate::i18n::Lang::En {
-            crate::i18n::set_current(crate::i18n::Lang::En);
+            crate::save::set_language(crate::i18n::Lang::En);
             self.rebuild_labels_for_language(ecs, text_renderer, device, queue);
             self.language_changed = true;
             crate::audio::play("click");
             return true;
         }
         if lang_hit(Self::LANG_RU_X) && crate::i18n::current() != crate::i18n::Lang::Ru {
-            crate::i18n::set_current(crate::i18n::Lang::Ru);
+            crate::save::set_language(crate::i18n::Lang::Ru);
             self.rebuild_labels_for_language(ecs, text_renderer, device, queue);
             self.language_changed = true;
             crate::audio::play("click");

@@ -95,7 +95,7 @@ pub fn create_button(
     ecs.update_sprite_scale(bg, btn.hover_scale);
     btn.bg = Some(bg);
     if !btn.label.is_empty() {
-        let label = text_renderer.add_text_fit_width(
+        let label = text_renderer.add_text_fit(
             ecs,
             device,
             queue,
@@ -104,6 +104,7 @@ pub fn create_button(
             btn.x,
             btn.y,
             btn.w * 0.7,
+            btn.h,
             1.0,
             WHITE,
         );
@@ -190,7 +191,7 @@ pub fn create_checkbox(
     checkbox.box_entity = Some(box_ent);
     checkbox.box_sprite_key = Some(box_key);
     let lx = checkbox.x + CHECKBOX_BOX_SIZE / 2.0 + CHECKBOX_TEXT_GAP + CHECKBOX_TEXT_WIDTH / 2.0;
-    let label_ent = text_renderer.add_text_fit_width(
+    let label_ent = text_renderer.add_text_fit(
         ecs,
         device,
         queue,
@@ -199,12 +200,13 @@ pub fn create_checkbox(
         lx,
         checkbox.y,
         CHECKBOX_TEXT_WIDTH,
+        0.9,
         2.0,
         WHITE,
     );
-    let label_key = TextRenderer::sprite_cache_key(&checkbox.label, checkbox.font_size, 2.0, WHITE);
+    let label_key = text_renderer.sprite_cache_key_of(ecs, label_ent, Z_UI_TEXT);
     checkbox.label_entity = Some(label_ent);
-    checkbox.label_sprite_key = Some(label_key);
+    checkbox.label_sprite_key = label_key;
 }
 
 /// Удаляет сущности и ключи из кэша спрайтов.
@@ -360,7 +362,7 @@ pub fn create_slider(
     slider.thumb = Some(thumb);
 
     let ly = slider.y + SLIDER_LABEL_Y_OFFSET;
-    let label = text_renderer.add_text_fit_width(
+    let label = text_renderer.add_text_fit(
         ecs,
         device,
         queue,
@@ -369,12 +371,13 @@ pub fn create_slider(
         slider.x,
         ly,
         1.8,
+        0.8,
         2.0,
         WHITE,
     );
-    let label_key = TextRenderer::sprite_cache_key(&slider.label, slider.font_size, 2.0, WHITE);
+    let label_key = text_renderer.sprite_cache_key_of(ecs, label, Z_UI_TEXT);
     slider.label_entity = Some(label);
-    slider.label_sprite_key = Some(label_key);
+    slider.label_sprite_key = label_key;
 }
 
 /// Удаляет дорожку, ползунок, подпись и кэш-ключ слайдера.

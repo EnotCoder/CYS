@@ -2,12 +2,21 @@
 // Copyright (C) 2026 EnotCoder
 
 use crate::{Sprite, Texture};
-use cys_engine::text::{RasterizedText, TextFont, TextLayout, TextSize, TextStyle};
+use cys_engine::text::{FitRequest, RasterizedText, TextFont, TextLayout, TextSize, TextStyle};
 use specs::{Builder, WorldExt};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-pub use cys_engine::text::{Outline, PX_TO_WORLD};
+pub use cys_engine::text::{FitResult, Outline, PX_TO_WORLD};
+
+/// A label already shrunk and wrapped to its box.
+#[derive(Debug, Clone)]
+pub struct FittedLabel {
+    pub text: String,
+    pub font_px: f32,
+    pub world_w: f32,
+    pub world_h: f32,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TextHandle {
@@ -127,6 +136,28 @@ impl TextRenderer {
     pub fn sprite_cache_key(text: &str, px_size: f32, outline: f32, color: [u8; 3]) -> u64 {
         let style = TextStyle::new(px_size, color).with_outline_px(outline);
         Self::sprite_cache_key_for(text, &style, TextSize::Natural, crate::core::constants::Z_UI_TEXT)
+    }
+
+    /// Cache key of an already spawned text sprite. Use this when the final
+    /// text or font size was chosen by the fitter.
+    pub fn sprite_cache_key_of(
+        &self,
+        ecs: &crate::EcsAdapter,
+        entity: specs::Entity,
+        z: f32,
+    ) -> Option<u64> {
+        let path = ecs
+            .world
+            .read_storage::<crate::SpriteComponent>()
+            .get(entity)
+            .map(|sprite| sprite.texture_path.to_string())?;
+        Some(crate::core::util::sprite_cache_key(
+            Self::layer_prefix_for_z(z),
+            &path,
+            [0, 0],
+            [1, 1],
+            1.0,
+        ))
     }
 
     fn rasterize(&mut self, text: &str, style: &TextStyle) -> &RasterizedText {
@@ -392,8 +423,129 @@ impl TextRenderer {
         self.upsert_text(ecs, device, queue, handle, &TextRequest::new(text, x, y, style).size(size))
     }
 
+    /// Shrinks an integer font size and wraps by words so the label fits the
+    /// given world-space box. Used for localized UI text.
+    pub fn fit_label(
+        &mut self,
+        text: &str,
+        font_size: f32,
+        box_w: f32,
+        box_h: f32,
+        outline: f32,
+        color: [u8; 3],
+    ) -> FittedLabel {
+        const MIN_FIT_PX: u32 = 12;
+        let outline = outline.max(0.0);
+        let base_px = font_size.max(1.0).floor() as u32;
+        let max_width_px = if box_w > 0.0 {
+            (box_w / PX_TO_WORLD - outline * 2.0).max(1.0)
+        } else {
+            f32::INFINITY
+        };
+        let max_height_px = if box_h > 0.0 {
+            box_h / PX_TO_WORLD - outline * 2.0
+        } else {
+            0.0
+        };
+        let fitted = self.font.fit(
+            FitRequest {
+                text,
+                base_px,
+                min_px: MIN_FIT_PX.min(base_px),
+                max_width_px,
+                max_height_px,
+            },
+            outline,
+        );
+        let fitted_text = fitted.lines.join("\n");
+        let style = TextStyle::new(fitted.font_px as f32, color).with_outline_px(outline);
+        let layout = self.measure(&fitted_text, &style, TextSize::Natural);
+        FittedLabel {
+            text: fitted_text,
+            font_px: fitted.font_px as f32,
+            world_w: layout.world_w,
+            world_h: layout.world_h,
+        }
+    }
+
+    pub fn add_text_fit(
+        &mut self,
+        ecs: &mut crate::EcsAdapter,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        text: &str,
+        font_size: f32,
+        x: f32,
+        y: f32,
+        box_w: f32,
+        box_h: f32,
+        outline: f32,
+        color: [u8; 3],
+    ) -> specs::Entity {
+        self.add_text_fit_z(ecs, device, queue, text, font_size, x, y, box_w, box_h, outline, color, crate::core::constants::Z_UI_TEXT)
+    }
+
+    pub fn add_text_fit_z(
+        &mut self,
+        ecs: &mut crate::EcsAdapter,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        text: &str,
+        font_size: f32,
+        x: f32,
+        y: f32,
+        box_w: f32,
+        box_h: f32,
+        outline: f32,
+        color: [u8; 3],
+        z: f32,
+    ) -> specs::Entity {
+        let fitted = self.fit_label(text, font_size, box_w, box_h, outline, color);
+        let style = TextStyle::new(fitted.font_px, color).with_outline_px(outline);
+        self.spawn_text(ecs, device, queue, &TextRequest::new(&fitted.text, x, y, style).z(z))
+    }
+
+    pub fn set_text_fit_z(
+        &mut self,
+        ecs: &mut crate::EcsAdapter,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        handle: TextHandle,
+        text: &str,
+        font_size: f32,
+        x: f32,
+        y: f32,
+        box_w: f32,
+        box_h: f32,
+        outline: f32,
+        color: [u8; 3],
+        z: f32,
+    ) -> TextHandle {
+        let fitted = self.fit_label(text, font_size, box_w, box_h, outline, color);
+        let style = TextStyle::new(fitted.font_px, color).with_outline_px(outline);
+        self.upsert_text(ecs, device, queue, handle, &TextRequest::new(&fitted.text, x, y, style).z(z))
+    }
+
+    pub fn set_text_fit(
+        &mut self,
+        ecs: &mut crate::EcsAdapter,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        handle: TextHandle,
+        text: &str,
+        font_size: f32,
+        x: f32,
+        y: f32,
+        box_w: f32,
+        box_h: f32,
+        outline: f32,
+        color: [u8; 3],
+    ) -> TextHandle {
+        self.set_text_fit_z(ecs, device, queue, handle, text, font_size, x, y, box_w, box_h, outline, color, crate::core::constants::Z_UI_TEXT)
+    }
+
     // Compatibility wrappers. Default is NATURAL size (stable, independent of text length).
-    // Use *_fit_width* when text must be constrained to a box.
+    // Use *_fit* methods when text must be constrained to a box.
     pub fn add_text(
         &mut self,
         ecs: &mut crate::EcsAdapter,

@@ -263,7 +263,8 @@ impl Tutorial {
         if !needs_rebuild {
             return;
         }
-        // rebuild content (simple approach: recreate)
+        // Keep the pop-in animation when only the language or step changed.
+        let had_card = self.panel.is_some();
         self.destroy(ecs);
 
         let panel = ecs.add_ui_sized(
@@ -285,7 +286,7 @@ impl Tutorial {
                     crate::i18n::tr("tut_done").to_string(),
                     crate::i18n::tr("tut_done_hint").to_string(),
                     "assets/tex/ui/icon_slots/icon_slots_object/regular/cassa.png".to_string(),
-                    "4/4  Done".to_string(),
+                    format!("4/4  {}", crate::i18n::tr("done")),
                     GREEN,
                 )
             } else {
@@ -306,7 +307,7 @@ impl Tutorial {
         ecs.update_transform_z(icon, Z_UI_DIALOG_TEXT);
         self.icon = Some(icon);
 
-        let title = tr.add_text(
+        let title = tr.add_text_fit_z(
             ecs,
             device,
             queue,
@@ -315,19 +316,32 @@ impl Tutorial {
             TEXT_X,
             TITLE_Y,
             TEXT_W,
-            1.6,
+            1.2,
+            1.0,
             title_color,
+            Z_UI_DIALOG_TEXT,
         );
         ecs.update_transform_z(title, Z_UI_DIALOG_TEXT);
         self.title = Some(title);
 
-        let hint = tr.add_text(
-            ecs, device, queue, &hint_text, 24.0, TEXT_X, HINT_Y, TEXT_W, 1.0, WHITE,
+        let hint = tr.add_text_fit_z(
+            ecs,
+            device,
+            queue,
+            &hint_text,
+            24.0,
+            TEXT_X,
+            HINT_Y,
+            TEXT_W,
+            1.0,
+            1.0,
+            WHITE,
+            Z_UI_DIALOG_TEXT,
         );
         ecs.update_transform_z(hint, Z_UI_DIALOG_TEXT);
         self.hint = Some(hint);
 
-        let progress = tr.add_text(
+        let progress = tr.add_text_fit_z(
             ecs,
             device,
             queue,
@@ -337,7 +351,9 @@ impl Tutorial {
             PROGRESS_Y,
             1.4,
             1.0,
+            1.0,
             GRAY,
+            Z_UI_DIALOG_TEXT,
         );
         ecs.update_transform_z(progress, Z_UI_DIALOG_TEXT);
         self.progress = Some(progress);
@@ -355,7 +371,7 @@ impl Tutorial {
             ecs.update_sprite_alpha(hide_bg, 0.55);
             ecs.update_transform_z(hide_bg, Z_UI_DIALOG);
             self.hide_bg = Some(hide_bg);
-            let hide_label = tr.add_text(
+            let hide_label = tr.add_text_fit_z(
                 ecs,
                 device,
                 queue,
@@ -364,8 +380,10 @@ impl Tutorial {
                 HIDE_X,
                 HIDE_Y,
                 1.2,
+                BTN_H,
                 1.0,
                 WHITE,
+                Z_UI_DIALOG_TEXT,
             );
             ecs.update_transform_z(hide_label, Z_UI_DIALOG_TEXT);
             self.hide_label = Some(hide_label);
@@ -382,7 +400,7 @@ impl Tutorial {
             ecs.update_sprite_alpha(skip_bg, 0.55);
             ecs.update_transform_z(skip_bg, Z_UI_DIALOG);
             self.skip_bg = Some(skip_bg);
-            let skip_label = tr.add_text(
+            let skip_label = tr.add_text_fit_z(
                 ecs,
                 device,
                 queue,
@@ -391,15 +409,20 @@ impl Tutorial {
                 SKIP_X,
                 SKIP_Y,
                 1.2,
+                BTN_H,
                 1.0,
                 WHITE,
+                Z_UI_DIALOG_TEXT,
             );
             ecs.update_transform_z(skip_label, Z_UI_DIALOG_TEXT);
             self.skip_label = Some(skip_label);
         }
 
         self.shown_step = Some(self.step);
-        self.anim_t = 0.0;
+        self.shown_lang = lang;
+        if !had_card {
+            self.anim_t = 0.0;
+        }
     }
 
     /// Animate card pop-in.

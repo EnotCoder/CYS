@@ -103,6 +103,8 @@ pub fn tr(key: &str) -> &'static str {
         (_, "sound_effects") => "Sound Effects",
         (Lang::Ru, "mods_button") => "Моды...",
         (_, "mods_button") => "Mods...",
+        (Lang::Ru, "mods_subtitle") => "Контент игроков и скрипты Lua",
+        (_, "mods_subtitle") => "Player content & Lua scripts",
         (Lang::Ru, "back_to_menu") => "В меню",
         (_, "back_to_menu") => "Back to menu",
         (Lang::Ru, "language") => "Язык",
@@ -161,6 +163,8 @@ pub fn tr(key: &str) -> &'static str {
         (_, "skip") => "Skip",
         (Lang::Ru, "tut_done") => "Магазин готов!",
         (_, "tut_done") => "Store is ready!",
+        (Lang::Ru, "done") => "Готово",
+        (_, "done") => "Done",
         (Lang::Ru, "tut_done_hint") => "Теперь можно зарабатывать.",
         (_, "tut_done_hint") => "You can earn money now.",
 

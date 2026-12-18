@@ -249,10 +249,8 @@ pub const DOOR_QUAD_Y_OFFSET: f32 = -0.004;
 
 // === Электростанция ===
 // Клик переключает питание здания: при выключении гаснут все лампы.
-pub const POWER_PLANT_TEX_ON: &str =
-    "assets/tex/decor/regular/power_plant/power_plant_on.png";
-pub const POWER_PLANT_TEX_OFF: &str =
-    "assets/tex/decor/regular/power_plant/power_plant_off.png";
+pub const POWER_PLANT_TEX_ON: &str = "assets/tex/decor/regular/power_plant/power_plant_on.png";
+pub const POWER_PLANT_TEX_OFF: &str = "assets/tex/decor/regular/power_plant/power_plant_off.png";
 pub const POWER_PLANT_X_MIN: i32 = 8;
 pub const POWER_PLANT_Y_MIN: i32 = 0;
 pub const POWER_PLANT_SIZE: [i32; 2] = [3, 2];
@@ -453,7 +451,7 @@ pub const HUD_TIME_X: f32 = 7.8;
 pub const HUD_TIME_Y: f32 = 1.9;
 pub const HUD_FPS_X: f32 = 7.8;
 pub const HUD_FPS_Y: f32 = 3.9;
-pub const HUD_TEXT_FONT_SIZE: f32 = 30.0;
+pub const HUD_TEXT_FONT_SIZE: f32 = 28.0;
 pub const HUD_TEXT_WIDTH: f32 = 1.8;
 pub const HUD_TEXT_OUTLINE: f32 = 2.0;
 // Верхняя кромка HUD-панели: по ней верхняя группа UI прижимается к краю

@@ -115,7 +115,7 @@ impl SceneManager {
         self.last_fps = fps;
         self.last_top_offset = top_dy;
 
-        let fps_text = fps.to_string();
+        let fps_text = format!("FPS: {}", fps);
 
         // Удаляем старые спрайт и сущность перед вставкой новых
         if let Some(entity) = self.fps_entity.take() {

@@ -61,24 +61,24 @@ const STEPS: [StepDef; 4] = [
     },
 ];
 
-// Card layout (UI coords). Top-right corner, out of the play area.
+// Card layout (UI coords). Placed below the HUD panel to avoid overlap.
 const CARD_X: f32 = 5.2;
-const CARD_Y: f32 = 2.9;
+const CARD_Y: f32 = -0.2;
 const CARD_W: f32 = 5.4;
-const CARD_H: f32 = 2.1;
+const CARD_H: f32 = 2.4;
 const ICON_X: f32 = 3.1;
-const ICON_Y: f32 = 3.15;
+const ICON_Y: f32 = 0.15;
 const ICON_SIZE: f32 = 0.75;
-const TITLE_X: f32 = 5.55;
-const TITLE_Y: f32 = 3.45;
-const HINT_X: f32 = 5.55;
-const HINT_Y: f32 = 2.95;
-const PROGRESS_X: f32 = 5.55;
-const PROGRESS_Y: f32 = 2.45;
+const TEXT_X: f32 = 5.7;
+const TITLE_Y: f32 = 0.45;
+const HINT_Y: f32 = -0.15;
+const TEXT_W: f32 = 3.9;
+const PROGRESS_X: f32 = 5.7;
+const PROGRESS_Y: f32 = -0.75;
 const SKIP_X: f32 = 6.9;
-const SKIP_Y: f32 = 2.15;
+const SKIP_Y: f32 = -1.05;
 const HIDE_X: f32 = 4.8;
-const HIDE_Y: f32 = 2.15;
+const HIDE_Y: f32 = -1.05;
 const BTN_W: f32 = 1.5;
 const BTN_H: f32 = 0.45;
 
@@ -153,7 +153,6 @@ impl Tutorial {
             self.done = false;
             self.step = Step::PlaceBox;
             self.shown_step = None;
-
         }
         self.dismissed = false;
         self.visible = true;
@@ -259,68 +258,142 @@ impl Tutorial {
         }
 
         let lang = crate::i18n::current();
-        let needs_rebuild = self.panel.is_none() || self.shown_step != Some(self.step) || self.shown_lang != lang;
+        let needs_rebuild =
+            self.panel.is_none() || self.shown_step != Some(self.step) || self.shown_lang != lang;
         if !needs_rebuild {
             return;
         }
         // rebuild content (simple approach: recreate)
         self.destroy(ecs);
 
-        let panel = ecs.add_ui_sized(CARD_X, CARD_Y, CARD_W, CARD_H, "assets/tex/dev_tools/black.png", device, queue);
+        let panel = ecs.add_ui_sized(
+            CARD_X,
+            CARD_Y,
+            CARD_W,
+            CARD_H,
+            "assets/tex/dev_tools/black.png",
+            device,
+            queue,
+        );
         ecs.update_sprite_alpha(panel, 0.82);
         ecs.update_transform_z(panel, Z_UI_DIALOG);
         self.panel = Some(panel);
 
-        let (title_text, hint_text, icon_path, progress_text, title_color) = if self.step == Step::Done {
-            (
-                crate::i18n::tr("tut_done").to_string(),
-                crate::i18n::tr("tut_done_hint").to_string(),
-                "assets/tex/ui/icon_slots/icon_slots_object/regular/cassa.png".to_string(),
-                "4/4  Done".to_string(),
-                GREEN,
-            )
-        } else {
-            let i = self.step.index();
-            let def = &STEPS[i];
-            (
-                crate::i18n::tr(def.title_key).to_string(),
-                crate::i18n::tr(def.hint_key).to_string(),
-                def.icon.to_string(),
-                format!("{}/4", i + 1),
-                GOLD,
-            )
-        };
+        let (title_text, hint_text, icon_path, progress_text, title_color) =
+            if self.step == Step::Done {
+                (
+                    crate::i18n::tr("tut_done").to_string(),
+                    crate::i18n::tr("tut_done_hint").to_string(),
+                    "assets/tex/ui/icon_slots/icon_slots_object/regular/cassa.png".to_string(),
+                    "4/4  Done".to_string(),
+                    GREEN,
+                )
+            } else {
+                let i = self.step.index();
+                let def = &STEPS[i];
+                (
+                    crate::i18n::tr(def.title_key).to_string(),
+                    crate::i18n::tr(def.hint_key).to_string(),
+                    def.icon.to_string(),
+                    format!("{}/4", i + 1),
+                    GOLD,
+                )
+            };
 
-        let icon = ecs.add_ui_sized(ICON_X, ICON_Y, ICON_SIZE, ICON_SIZE, &icon_path, device, queue);
+        let icon = ecs.add_ui_sized(
+            ICON_X, ICON_Y, ICON_SIZE, ICON_SIZE, &icon_path, device, queue,
+        );
         ecs.update_transform_z(icon, Z_UI_DIALOG_TEXT);
         self.icon = Some(icon);
 
-        let title = tr.add_text(ecs, device, queue, &title_text, 42.0, TITLE_X, TITLE_Y, 3.6, 1.8, title_color);
+        let title = tr.add_text(
+            ecs,
+            device,
+            queue,
+            &title_text,
+            36.0,
+            TEXT_X,
+            TITLE_Y,
+            TEXT_W,
+            1.6,
+            title_color,
+        );
         ecs.update_transform_z(title, Z_UI_DIALOG_TEXT);
         self.title = Some(title);
 
-        let hint = tr.add_text(ecs, device, queue, &hint_text, 30.0, HINT_X, HINT_Y, 3.8, 1.2, WHITE);
+        let hint = tr.add_text(
+            ecs, device, queue, &hint_text, 24.0, TEXT_X, HINT_Y, TEXT_W, 1.0, WHITE,
+        );
         ecs.update_transform_z(hint, Z_UI_DIALOG_TEXT);
         self.hint = Some(hint);
 
-        let progress = tr.add_text(ecs, device, queue, &progress_text, 28.0, PROGRESS_X, PROGRESS_Y, 1.2, 1.2, GRAY);
+        let progress = tr.add_text(
+            ecs,
+            device,
+            queue,
+            &progress_text,
+            24.0,
+            PROGRESS_X,
+            PROGRESS_Y,
+            1.4,
+            1.0,
+            GRAY,
+        );
         ecs.update_transform_z(progress, Z_UI_DIALOG_TEXT);
         self.progress = Some(progress);
 
         if self.step != Step::Done {
-            let hide_bg = ecs.add_ui_sized(HIDE_X, HIDE_Y, BTN_W, BTN_H, "assets/tex/dev_tools/black.png", device, queue);
+            let hide_bg = ecs.add_ui_sized(
+                HIDE_X,
+                HIDE_Y,
+                BTN_W,
+                BTN_H,
+                "assets/tex/dev_tools/black.png",
+                device,
+                queue,
+            );
             ecs.update_sprite_alpha(hide_bg, 0.55);
             ecs.update_transform_z(hide_bg, Z_UI_DIALOG);
             self.hide_bg = Some(hide_bg);
-            let hide_label = tr.add_text(ecs, device, queue, crate::i18n::tr("hide"), 28.0, HIDE_X, HIDE_Y, 1.2, 1.0, WHITE);
+            let hide_label = tr.add_text(
+                ecs,
+                device,
+                queue,
+                crate::i18n::tr("hide"),
+                28.0,
+                HIDE_X,
+                HIDE_Y,
+                1.2,
+                1.0,
+                WHITE,
+            );
             ecs.update_transform_z(hide_label, Z_UI_DIALOG_TEXT);
             self.hide_label = Some(hide_label);
 
-            let skip_bg = ecs.add_ui_sized(SKIP_X, SKIP_Y, BTN_W, BTN_H, "assets/tex/dev_tools/black.png", device, queue);
+            let skip_bg = ecs.add_ui_sized(
+                SKIP_X,
+                SKIP_Y,
+                BTN_W,
+                BTN_H,
+                "assets/tex/dev_tools/black.png",
+                device,
+                queue,
+            );
             ecs.update_sprite_alpha(skip_bg, 0.55);
             ecs.update_transform_z(skip_bg, Z_UI_DIALOG);
             self.skip_bg = Some(skip_bg);
-            let skip_label = tr.add_text(ecs, device, queue, crate::i18n::tr("skip"), 28.0, SKIP_X, SKIP_Y, 1.2, 1.0, WHITE);
+            let skip_label = tr.add_text(
+                ecs,
+                device,
+                queue,
+                crate::i18n::tr("skip"),
+                28.0,
+                SKIP_X,
+                SKIP_Y,
+                1.2,
+                1.0,
+                WHITE,
+            );
             ecs.update_transform_z(skip_label, Z_UI_DIALOG_TEXT);
             self.skip_label = Some(skip_label);
         }
@@ -341,8 +414,11 @@ impl Tutorial {
         if let Some(p) = self.panel {
             ecs.update_sprite_alpha(p, 0.82 * alpha);
         }
-        if let Some(p) = self.skip_bg { ecs.update_sprite_alpha(p, 0.55 * alpha); }
-        if let Some(p) = self.hide_bg { ecs.update_sprite_alpha(p, 0.55 * alpha); }
+        if let Some(p) = self.skip_bg {
+            ecs.update_sprite_alpha(p, 0.55 * alpha);
+        }
+        if let Some(p) = self.hide_bg {
+            ecs.update_sprite_alpha(p, 0.55 * alpha);
+        }
     }
-
 }

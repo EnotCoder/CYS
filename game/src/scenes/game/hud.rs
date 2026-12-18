@@ -156,7 +156,7 @@ impl GameHud {
         }
     }
 
-    /// Создаёт панель-подложку
+    /// Создаёт полупрозрачную тёмную панель-подложку (угол экрана)
     pub fn create_info_panel(
         &mut self,
         ecs: &mut EcsAdapter,
@@ -280,7 +280,7 @@ impl GameHud {
         if total_food != self.current_total_food {
             self.current_total_food = total_food;
             self.food_pulse = UI_PULSE_SECS;
-            let text = total_food.to_string();
+            let text = format!("Food: {}", total_food);
             let (entity, key) = text_renderer.set_text(
                 ecs,
                 device,
@@ -301,7 +301,7 @@ impl GameHud {
         if money != self.current_money {
             self.current_money = money;
             self.money_pulse = UI_PULSE_SECS;
-            let text = money.to_string();
+            let text = format!("Money: {}", money);
             let (entity, key) = text_renderer.set_text(
                 ecs,
                 device,
@@ -362,13 +362,14 @@ impl GameHud {
         if time_str != self.current_time_string && self.time_update_timer >= 1.0 {
             self.time_update_timer = 0.0;
             self.current_time_string = time_str.to_string();
+            let text = format!("Time: {}", time_str);
             let (entity, key) = text_renderer.set_text(
                 ecs,
                 device,
                 queue,
                 self.time_text,
                 self.time_key,
-                time_str,
+                &text,
                 HUD_TEXT_FONT_SIZE,
                 HUD_TIME_X,
                 HUD_TIME_Y + self.top_dy,

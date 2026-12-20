@@ -31,14 +31,17 @@ pub fn do_input(
     cursor_entity: Entity,
     icon_button: Entity,
     _icons_slot_cursor: Entity,
-    inventory_mode: bool,
+    ui_blocked: bool,
     cam_x: f32,
     cam_y: f32,
     ui_bottom_dy: f32,
 ) -> (i32, i32, f32, bool, i32) {
     // Зум колесом или клавишами K/L отключён в подвале: маленькая карта
     // всегда остаётся в минимальном масштабе и по центру экрана.
-    let new_size = if ecs.current_level == -1 {
+    // Пока открыты игровые окна (инвентарь/магазин/настройки/моды/погода),
+    // зум камеры блокируется, чтобы скролл работал только внутри окна.
+    let block_zoom = ui_blocked;
+    let new_size = if ecs.current_level == -1 || block_zoom {
         map_size
     } else {
         camera::handle_zoom(input, map_size, zoom_step)
@@ -65,7 +68,7 @@ pub fn do_input(
     if input.key_pressed(KeyCode::KeyF) || input.mouse_pressed(winit::event::MouseButton::Left) {
         // Клик по UI-зонам (слоты хотбара, иконки, кнопка инвентаря) не должен
         // вызывать действие в мире — в этом случае ввод пропускается
-        let skip = inventory_mode
+        let skip = ui_blocked
             || input.cursor().map_or(false, |(mx, my)| {
                 let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
                 let slot_y = SLOT_BAR_Y + ui_bottom_dy;

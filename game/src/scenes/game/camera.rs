@@ -55,7 +55,8 @@ impl GameScene {
             || self.inventory.open
             || self.inventory.mode
             || self.weather.open
-            || self.settings.open;
+            || self.settings.open
+            || self.mods.open;
         let move_mode = self.mode == MODE_MOVE && !ui_open;
 
         // Перемещение камеры доступно только в отдельном режиме move.

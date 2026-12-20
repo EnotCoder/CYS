@@ -1327,6 +1327,13 @@ impl Scene for GameScene {
             let icons_slot_cursor = self.icons_slot_cursor.unwrap();
 
             // Основной игровой ввод: курсор, размещение/удаление/взаимодействие
+            let ui_block = self.inventory.open
+                || self.inventory.mode
+                || self.shop.open
+                || self.weather.open
+                || self.settings.open
+                || self.mods.open
+                || self.peter_deal.is_some();
             let result = crate::input::do_input(
                 input,
                 ecs,
@@ -1339,7 +1346,7 @@ impl Scene for GameScene {
                 cursor,
                 icon_mode,
                 icons_slot_cursor,
-                self.inventory.mode,
+                ui_block,
                 self.camera_offset_x,
                 self.camera_offset_y,
                 self.bottom_dy,

@@ -42,6 +42,10 @@ pub const Z_UI: f32 = 3.0;
 pub const Z_UI_HOTBAR: f32 = 3.002;
 // Рамка выбора активного слота — поверх самих слотов хотбара
 pub const Z_UI_HOTBAR_CURSOR: f32 = 3.003;
+// Подсказки (hover/tooltip): поверх инвентаря и хотбара, но ниже панелей
+// (магазин, погода, диалоги) и модальных окон Settings/Mods.
+pub const Z_UI_TOOLTIP_BG: f32 = 3.0035;
+pub const Z_UI_TOOLTIP_TEXT: f32 = 3.0036;
 // Подложки окон и панелей: выше базового UI, но под своими элементами.
 pub const Z_UI_PANEL: f32 = 3.004;
 // Кнопки, чекбоксы, слайдеры и иконки внутри окон — поверх подложки.
@@ -51,9 +55,6 @@ pub const Z_UI_SCROLL_THUMB: f32 = 3.0046;
 // Тексты UI всегда поверх панелей/инвентаря (панели живут на Z_UI_PANEL),
 // иначе при пересоздании текста порядок может оказаться позади панели.
 pub const Z_UI_TEXT: f32 = 3.005;
-// Подсказки (hover/tooltip) — ниже любых окон/панелей/инвентаря.
-pub const Z_UI_TOOLTIP_BG: f32 = 2.995;
-pub const Z_UI_TOOLTIP_TEXT: f32 = 2.996;
 // Диалоги поверх обычных окон (Питер/подтверждения), но ниже Settings/Mods.
 pub const Z_UI_DIALOG_DIM: f32 = 3.006;
 pub const Z_UI_DIALOG: f32 = 3.007;

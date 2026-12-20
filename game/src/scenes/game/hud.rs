@@ -430,8 +430,8 @@ impl GameHud {
                         device,
                         queue,
                     );
-                    // Подложка выше обычных UI-элементов (инвентарь/панели), но
-                    // ниже самого текста тултипа — см. Z_UI_TOOLTIP_*.
+                    // Подложка выше инвентаря и хотбара, но ниже панелей/окон
+                    // и самого текста тултипа — см. Z_UI_TOOLTIP_*.
                     ecs.update_transform_z(bg_ent, crate::core::constants::Z_UI_TOOLTIP_BG);
                     ecs.update_sprite_alpha(bg_ent, self.tooltip_alpha * 0.5);
                     self.slot_tooltip_bg = Some(bg_ent);

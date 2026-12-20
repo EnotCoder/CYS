@@ -20,12 +20,13 @@ fn render_layers_are_strictly_ordered() {
     assert!(Z_NPC < Z_WEATHER);
     assert!(Z_WEATHER < Z_CURSOR);
     assert!(Z_CURSOR < Z_UI_BACKDROP);
-    assert!(Z_UI_BACKDROP < Z_UI_TOOLTIP_BG);
-    assert!(Z_UI_TOOLTIP_BG < Z_UI_TOOLTIP_TEXT);
-    assert!(Z_UI_TOOLTIP_TEXT < Z_UI);
+    assert!(Z_UI_BACKDROP < Z_UI);
     assert!(Z_UI < Z_UI_HOTBAR);
     assert!(Z_UI_HOTBAR < Z_UI_HOTBAR_CURSOR);
-    assert!(Z_UI_HOTBAR_CURSOR < Z_UI_PANEL);
+    assert!(Z_UI_HOTBAR < Z_UI_HOTBAR_CURSOR);
+    assert!(Z_UI_HOTBAR_CURSOR < Z_UI_TOOLTIP_BG);
+    assert!(Z_UI_TOOLTIP_BG < Z_UI_TOOLTIP_TEXT);
+    assert!(Z_UI_TOOLTIP_TEXT < Z_UI_PANEL);
     assert!(Z_UI_PANEL < Z_UI_CONTROL);
     assert!(Z_UI_CONTROL < Z_UI_SCROLL_THUMB);
     assert!(Z_UI_SCROLL_THUMB < Z_UI_TEXT);

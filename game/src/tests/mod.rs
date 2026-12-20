@@ -1162,6 +1162,67 @@ fn sized_path_parsing_splits_base_and_footprint() {
 }
 
 // ========================================================================
+//  UV цельных текстур и пиксельная сетка мира
+// ========================================================================
+
+#[test]
+fn full_frame_and_sized_sprites_use_exact_uvs() {
+    use crate::ecs::Sprite;
+
+    // Карта целиком: 848×448 (53×28 клеток по 16 px) рисуется одним
+    // спрайтом `map.png@53x28`. Любой UV-отступ сжимал бы её относительно
+    // объектов на сетке (до ~3 px у краёв на 720p).
+    assert_eq!(
+        Sprite::frame_uvs(848, 448, [0, 0], [1, 1]),
+        [0.0, 0.0, 1.0, 1.0],
+        "цельная карта обязана занимать UV 0..1 без отступов"
+    );
+    // Обычные одно­кадровые текстуры объектов и дверь/power plant.
+    assert_eq!(
+        Sprite::frame_uvs(16, 16, [0, 0], [1, 1]),
+        [0.0, 0.0, 1.0, 1.0]
+    );
+    assert_eq!(
+        Sprite::frame_uvs(48, 32, [0, 0], [1, 1]),
+        [0.0, 0.0, 1.0, 1.0]
+    );
+}
+
+#[test]
+fn multi_frame_atlas_uv_inset_is_texel_based() {
+    use crate::core::constants::TEXEL_EPSILON;
+    use crate::ecs::Sprite;
+
+    // Атлас 64×64, сетка 4×4: кадр [1,2] — это UV [0.25..0.5] × [0.5..0.75]
+    // минус крошечный отступ в долях текселя.
+    let [left, top, right, bottom] = Sprite::frame_uvs(64, 64, [1, 2], [4, 4]);
+    let eps = TEXEL_EPSILON / 64.0;
+    assert!((left - (0.25 + eps)).abs() < 1e-6, "left={left}");
+    assert!((right - (0.5 - eps)).abs() < 1e-6, "right={right}");
+    assert!((top - (0.5 + eps)).abs() < 1e-6, "top={top}");
+    assert!((bottom - (0.75 - eps)).abs() < 1e-6, "bottom={bottom}");
+    assert!(left < right && top < bottom, "кадр не должен быть вывернут");
+}
+
+#[test]
+fn world_cell_fits_integer_pixels_at_common_16_9_heights() {
+    use crate::core::constants::SHADER_SCALE;
+
+    // При 16:9 и шагах зума 0.1 клетка должна занимать целое число
+    // физических пикселей — иначе nearest-фильтр даёт полосы 4/5 px.
+    for height in [720.0_f32, 1080.0, 1440.0, 2160.0] {
+        for zoom in [0.4_f32, 0.5, 0.6, 0.7, 0.8] {
+            let px_per_cell = SHADER_SCALE * zoom * height / 2.0;
+            let rounded = px_per_cell.round();
+            assert!(
+                (px_per_cell - rounded).abs() < 1e-3,
+                "{height}p zoom {zoom}: {px_per_cell} px/клетка должно быть целым"
+            );
+        }
+    }
+}
+
+// ========================================================================
 //  Отсечение видимой области (меню рисует столько же, сколько игра)
 // ========================================================================
 

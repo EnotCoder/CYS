@@ -184,10 +184,16 @@ block instead of a soft radial dot.
 `mt` feature moves that work to `cys-decode`, but texture creation still
 happens on the main thread so wgpu resources are never shared across threads.
 
-Atlases are plain grids: `texture_count = [cols, rows]`, `texture_frame =
-[col, row]`, and `TEXEL_EPSILON` shrinks UVs by a fraction of a texel to avoid
-bleeding between neighbouring frames. Sampling is `Nearest` on purpose: this is
-pixel art, and linear filtering turns it into soap.
+Atlases are plain grids: `texture_count = [cols, rows]` and `texture_frame =
+[col, row]`. A multi-frame atlas shrinks UVs by `TEXEL_EPSILON` **texels**
+(converted to UV via the real texture size) to avoid bleeding between
+neighbouring frames. Full-frame sprites — single-frame textures and `path@WxH`
+such as the 848×448 map drawn as `map.png@53x28` — use exact UV `0..1` with no
+inset, so the map is never subtly compressed relative to the cell grid where
+objects are placed. Sampling is `Nearest` on purpose: this is pixel art, and
+linear filtering turns it into soap. `SHADER_SCALE` is the exact `2/9` so at
+16:9 and the 0.1 zoom steps one cell maps to an integer number of pixels on
+720p/1080p/1440p/2160p screens.
 
 Virtual paths `tex.png@WxH` stretch one texture over W×H cells; `Sprite::
 split_sized_path` parses the suffix after the **last** `@` and ignores invalid

@@ -55,8 +55,10 @@ and [mods.md](mods.md).
 
 A texture is either a single image or a grid. The grid size is stored as
 `texture_count = [cols, rows]` and the current frame as
-`texture_frame = [col, row]`; `0,0` is the top-left cell. UVs are shrunk by
-`TEXEL_EPSILON` to avoid sampling the neighbouring frame.
+`texture_frame = [col, row]`; `0,0` is the top-left cell. Multi-frame atlas UVs
+are shrunk by `TEXEL_EPSILON` texels (converted using the actual texture size)
+to avoid sampling the neighbouring frame; full-frame textures keep exact UV
+`0..1`.
 
 Known atlas sizes:
 

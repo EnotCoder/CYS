@@ -89,6 +89,41 @@ impl Sprite {
         }
     }
 
+    // UV-границы кадра атласа: [left, top, right, bottom].
+    // Цельные текстуры (texture_count == [1, 1], включая `path@WxH` вроде
+    // карты `map.png@53x28`) обязаны занимать ровно UV 0..1: любой отступ
+    // в UV сжимает всю картинку, и крупная карта (848×448) уезжает
+    // относительно объектов на несколько пикселей. Отступ нужен только
+    // между кадрами многоячеистого атласа и считается в долях текселя,
+    // а не в долях UV.
+    pub fn frame_uvs(
+        texture_width: u32,
+        texture_height: u32,
+        frame: [i32; 2],
+        count: [i32; 2],
+    ) -> [f32; 4] {
+        if count[0] <= 1 && count[1] <= 1 && frame == [0, 0] {
+            return [0.0, 0.0, 1.0, 1.0];
+        }
+        let tex_w = texture_width.max(1) as f32;
+        let tex_h = texture_height.max(1) as f32;
+        let cols = count[0].max(1) as f32;
+        let rows = count[1].max(1) as f32;
+        let tile_w = 1.0 / cols;
+        let tile_h = 1.0 / rows;
+        let eps = crate::core::constants::TEXEL_EPSILON;
+        let eps_u = eps / tex_w;
+        let eps_v = eps / tex_h;
+        let fx = frame[0] as f32;
+        let fy = frame[1] as f32;
+        [
+            fx * tile_w + eps_u,
+            fy * tile_h + eps_v,
+            (fx + 1.0) * tile_w - eps_u,
+            (fy + 1.0) * tile_h - eps_v,
+        ]
+    }
+
     // Создаёт quad, вырезающий один кадр из текстурного атласа.
     // Для обычных путей размер вершин = scale (половина стороны); для
     // «path@WxH» — прямоугольник W×H, домноженный на scale. UV-координаты
@@ -103,23 +138,12 @@ impl Sprite {
         texture_count: [i32; 2],
         scale: f32,
     ) -> Self {
-        let sprite_x = texture_frame[0];
-        let sprite_y = texture_frame[1];
-
-        let atlas_width = texture_count[0] as f32;
-        let atlas_height = texture_count[1] as f32;
-
-        // Размер одного кадра в нормированных UV-координатах.
-        let tile_w = 1.0 / atlas_width;
-        let tile_h = 1.0 / atlas_height;
-
-        // Небольшой отступ (TEXEL_EPSILON) внутрь кадра, чтобы соседние
-        // кадры атласа не "протекали" через билинейную фильтрацию.
-        let eps = crate::core::constants::TEXEL_EPSILON;
-        let left = sprite_x as f32 * tile_w + eps;
-        let right = (sprite_x as f32 + 1.0) * tile_w - eps;
-        let top = sprite_y as f32 * tile_h + eps;
-        let bottom = (sprite_y as f32 + 1.0) * tile_h - eps;
+        let [left, top, right, bottom] = Self::frame_uvs(
+            texture.width,
+            texture.height,
+            texture_frame,
+            texture_count,
+        );
 
         // Полу-ширина/высота: прямоугольные «@WxH» спрайты масштабируются
         // вокруг заданного размера, атласные — строятся от scale.
@@ -196,25 +220,28 @@ impl Sprite {
     ) -> Self {
         let hw = world_w / 2.0;
         let hh = world_h / 2.0;
-        // UV растягиваются на всю текстуру с теми же отступами (режим full-frame).
-        let eps = crate::core::constants::TEXEL_EPSILON;
-        let inv_eps = 1.0 - eps;
+        // UV растягиваются на всю текстуру; отступ — доля текселя,
+        // чтобы при линейной фильтрации не захватить край за пределами кадра.
+        let eps_u = crate::core::constants::TEXEL_EPSILON / texture.width.max(1) as f32;
+        let eps_v = crate::core::constants::TEXEL_EPSILON / texture.height.max(1) as f32;
+        let (left, right) = (eps_u, 1.0 - eps_u);
+        let (top, bottom) = (eps_v, 1.0 - eps_v);
         let vertices: Vec<Vertex> = vec![
             Vertex {
                 position: [-hw, hh, 0.0],
-                tex_coord: [eps, eps],
+                tex_coord: [left, top],
             },
             Vertex {
                 position: [-hw, -hh, 0.0],
-                tex_coord: [eps, inv_eps],
+                tex_coord: [left, bottom],
             },
             Vertex {
                 position: [hw, -hh, 0.0],
-                tex_coord: [inv_eps, inv_eps],
+                tex_coord: [right, bottom],
             },
             Vertex {
                 position: [hw, hh, 0.0],
-                tex_coord: [inv_eps, eps],
+                tex_coord: [right, top],
             },
         ];
         let indices: Vec<u16> = crate::core::constants::QUAD_INDICES.to_vec();

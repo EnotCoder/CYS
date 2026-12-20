@@ -14,6 +14,8 @@ pub struct Texture {
     pub _texture: wgpu::Texture,
     pub view: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
+    pub width: u32,
+    pub height: u32,
 }
 
 impl Texture {
@@ -89,6 +91,8 @@ impl Texture {
             _texture: texture,
             view,
             sampler,
+            width: dimensions.0,
+            height: dimensions.1,
         })
     }
 
@@ -209,6 +213,8 @@ impl Texture {
             _texture: texture,
             view,
             sampler,
+            width,
+            height,
         }
     }
 

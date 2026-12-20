@@ -277,7 +277,7 @@ impl Tutorial {
             queue,
         );
         ecs.update_sprite_alpha(panel, 0.82);
-        ecs.update_transform_z(panel, Z_UI_DIALOG);
+        ecs.update_transform_z(panel, Z_UI_TOOLTIP_BG);
         self.panel = Some(panel);
 
         let (title_text, hint_text, icon_path, progress_text, title_color) =
@@ -304,7 +304,7 @@ impl Tutorial {
         let icon = ecs.add_ui_sized(
             ICON_X, ICON_Y, ICON_SIZE, ICON_SIZE, &icon_path, device, queue,
         );
-        ecs.update_transform_z(icon, Z_UI_DIALOG_TEXT);
+        ecs.update_transform_z(icon, Z_UI_TOOLTIP_TEXT);
         self.icon = Some(icon);
 
         let title = tr.add_text_fit_z(
@@ -319,9 +319,9 @@ impl Tutorial {
             1.2,
             1.0,
             title_color,
-            Z_UI_DIALOG_TEXT,
+            Z_UI_TOOLTIP_TEXT,
         );
-        ecs.update_transform_z(title, Z_UI_DIALOG_TEXT);
+        ecs.update_transform_z(title, Z_UI_TOOLTIP_TEXT);
         self.title = Some(title);
 
         let hint = tr.add_text_fit_z(
@@ -336,9 +336,9 @@ impl Tutorial {
             1.0,
             1.0,
             WHITE,
-            Z_UI_DIALOG_TEXT,
+            Z_UI_TOOLTIP_TEXT,
         );
-        ecs.update_transform_z(hint, Z_UI_DIALOG_TEXT);
+        ecs.update_transform_z(hint, Z_UI_TOOLTIP_TEXT);
         self.hint = Some(hint);
 
         let progress = tr.add_text_fit_z(
@@ -353,9 +353,9 @@ impl Tutorial {
             1.0,
             1.0,
             GRAY,
-            Z_UI_DIALOG_TEXT,
+            Z_UI_TOOLTIP_TEXT,
         );
-        ecs.update_transform_z(progress, Z_UI_DIALOG_TEXT);
+        ecs.update_transform_z(progress, Z_UI_TOOLTIP_TEXT);
         self.progress = Some(progress);
 
         if self.step != Step::Done {
@@ -369,7 +369,7 @@ impl Tutorial {
                 queue,
             );
             ecs.update_sprite_alpha(hide_bg, 0.55);
-            ecs.update_transform_z(hide_bg, Z_UI_DIALOG);
+            ecs.update_transform_z(hide_bg, Z_UI_TOOLTIP_BG);
             self.hide_bg = Some(hide_bg);
             let hide_label = tr.add_text_fit_z(
                 ecs,
@@ -383,9 +383,9 @@ impl Tutorial {
                 BTN_H,
                 1.0,
                 WHITE,
-                Z_UI_DIALOG_TEXT,
+                Z_UI_TOOLTIP_TEXT,
             );
-            ecs.update_transform_z(hide_label, Z_UI_DIALOG_TEXT);
+            ecs.update_transform_z(hide_label, Z_UI_TOOLTIP_TEXT);
             self.hide_label = Some(hide_label);
 
             let skip_bg = ecs.add_ui_sized(
@@ -398,7 +398,7 @@ impl Tutorial {
                 queue,
             );
             ecs.update_sprite_alpha(skip_bg, 0.55);
-            ecs.update_transform_z(skip_bg, Z_UI_DIALOG);
+            ecs.update_transform_z(skip_bg, Z_UI_TOOLTIP_BG);
             self.skip_bg = Some(skip_bg);
             let skip_label = tr.add_text_fit_z(
                 ecs,
@@ -412,9 +412,9 @@ impl Tutorial {
                 BTN_H,
                 1.0,
                 WHITE,
-                Z_UI_DIALOG_TEXT,
+                Z_UI_TOOLTIP_TEXT,
             );
-            ecs.update_transform_z(skip_label, Z_UI_DIALOG_TEXT);
+            ecs.update_transform_z(skip_label, Z_UI_TOOLTIP_TEXT);
             self.skip_label = Some(skip_label);
         }
 

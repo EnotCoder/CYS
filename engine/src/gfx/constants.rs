@@ -51,15 +51,18 @@ pub const Z_UI_SCROLL_THUMB: f32 = 3.0046;
 // Тексты UI всегда поверх панелей/инвентаря (панели живут на Z_UI_PANEL),
 // иначе при пересоздании текста порядок может оказаться позади панели.
 pub const Z_UI_TEXT: f32 = 3.005;
-// Подслои UI: фон тултипа над обычными элементами (панели/инвентарь),
-// а текст тултипа — поверх своего фона.
-pub const Z_UI_TOOLTIP_BG: f32 = 3.01;
-pub const Z_UI_TOOLTIP_TEXT: f32 = 3.02;
-// Модальный диалог магазина (подтверждение покупки): затемнение фона,
-// панель и её текст — поверх обычного UI и тултипов.
-pub const Z_UI_DIALOG_DIM: f32 = 3.03;
-pub const Z_UI_DIALOG: f32 = 3.035;
-pub const Z_UI_DIALOG_TEXT: f32 = 3.04;
+// Подсказки (hover/tooltip) — ниже любых окон/панелей/инвентаря.
+pub const Z_UI_TOOLTIP_BG: f32 = 2.995;
+pub const Z_UI_TOOLTIP_TEXT: f32 = 2.996;
+// Диалоги поверх обычных окон (Питер/подтверждения), но ниже Settings/Mods.
+pub const Z_UI_DIALOG_DIM: f32 = 3.006;
+pub const Z_UI_DIALOG: f32 = 3.007;
+pub const Z_UI_DIALOG_TEXT: f32 = 3.008;
+// Модальные окна верхнего уровня (Settings/Mods) — выше всех остальных окон.
+pub const Z_UI_MODAL_PANEL: f32 = 3.020;
+pub const Z_UI_MODAL_CONTROL: f32 = 3.021;
+pub const Z_UI_MODAL_SCROLL_THUMB: f32 = 3.0215;
+pub const Z_UI_MODAL_TEXT: f32 = 3.022;
 
 // Кнопка «В меню» на экране банкротства (координаты UI, мировые единицы).
 pub const BANKRUPT_BTN_X: f32 = 0.0;

@@ -20,15 +20,22 @@ fn render_layers_are_strictly_ordered() {
     assert!(Z_NPC < Z_WEATHER);
     assert!(Z_WEATHER < Z_CURSOR);
     assert!(Z_CURSOR < Z_UI_BACKDROP);
-    assert!(Z_UI_BACKDROP < Z_UI);
+    assert!(Z_UI_BACKDROP < Z_UI_TOOLTIP_BG);
+    assert!(Z_UI_TOOLTIP_BG < Z_UI_TOOLTIP_TEXT);
+    assert!(Z_UI_TOOLTIP_TEXT < Z_UI);
     assert!(Z_UI < Z_UI_HOTBAR);
     assert!(Z_UI_HOTBAR < Z_UI_HOTBAR_CURSOR);
     assert!(Z_UI_HOTBAR_CURSOR < Z_UI_PANEL);
     assert!(Z_UI_PANEL < Z_UI_CONTROL);
     assert!(Z_UI_CONTROL < Z_UI_SCROLL_THUMB);
     assert!(Z_UI_SCROLL_THUMB < Z_UI_TEXT);
-    assert!(Z_UI_TEXT < Z_UI_TOOLTIP_BG);
-    assert!(Z_UI_TOOLTIP_BG < Z_UI_TOOLTIP_TEXT);
+    assert!(Z_UI_TEXT < Z_UI_DIALOG_DIM);
+    assert!(Z_UI_DIALOG_DIM < Z_UI_DIALOG);
+    assert!(Z_UI_DIALOG < Z_UI_DIALOG_TEXT);
+    assert!(Z_UI_DIALOG_TEXT < Z_UI_MODAL_PANEL);
+    assert!(Z_UI_MODAL_PANEL < Z_UI_MODAL_CONTROL);
+    assert!(Z_UI_MODAL_CONTROL < Z_UI_MODAL_SCROLL_THUMB);
+    assert!(Z_UI_MODAL_SCROLL_THUMB < Z_UI_MODAL_TEXT);
     // Дверь рисуется на слое декора — под покупателями.
     assert_eq!(Z_DOOR, Z_DECOR);
 }

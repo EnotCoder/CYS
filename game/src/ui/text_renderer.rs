@@ -596,8 +596,47 @@ impl TextRenderer {
         outline: f32,
         color: [u8; 3],
     ) -> (Option<specs::Entity>, Option<u64>) {
+        self.set_text_z(
+            ecs,
+            device,
+            queue,
+            entity,
+            key,
+            text,
+            font_size,
+            x,
+            y,
+            _world_width,
+            outline,
+            color,
+            crate::core::constants::Z_UI_TEXT,
+        )
+    }
+
+    pub fn set_text_z(
+        &mut self,
+        ecs: &mut crate::EcsAdapter,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        entity: Option<specs::Entity>,
+        key: Option<u64>,
+        text: &str,
+        font_size: f32,
+        x: f32,
+        y: f32,
+        _world_width: f32,
+        outline: f32,
+        color: [u8; 3],
+        z: f32,
+    ) -> (Option<specs::Entity>, Option<u64>) {
         let style = TextStyle::new(font_size, color).with_outline_px(outline);
-        let h = self.upsert_text(ecs, device, queue, TextHandle::new(entity, key), &TextRequest::new(text, x, y, style));
+        let h = self.upsert_text(
+            ecs,
+            device,
+            queue,
+            TextHandle::new(entity, key),
+            &TextRequest::new(text, x, y, style).z(z),
+        );
         (h.entity, h.key)
     }
 }

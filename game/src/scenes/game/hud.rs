@@ -216,24 +216,25 @@ impl GameHud {
         match hovered {
             Some((food, max, name)) => {
                 let text = format!("{}: {}/{}", name, food, max);
-                let (entity, key) = text_renderer.set_text(
+                let handle = text_renderer.set_text_fit_z(
                     ecs,
                     device,
                     queue,
-                    self.object_hover_text,
-                    self.object_hover_key,
+                    crate::ui::text_renderer::TextHandle::new(self.object_hover_text, self.object_hover_key),
                     &text,
                     48.0,
                     0.0,
                     -3.0,
                     2.0,
                     1.0,
+                    1.0,
                     WHITE,
+                    crate::core::constants::Z_UI_TOOLTIP_TEXT,
                 );
-                self.object_hover_text = entity;
-                self.object_hover_key = key;
+                self.object_hover_text = handle.entity;
+                self.object_hover_key = handle.key;
                 // Только начали показывать — стартуем с нулевой прозрачности.
-                if let Some(e) = entity {
+                if let Some(e) = handle.entity {
                     ecs.update_sprite_alpha(e, self.hover_alpha);
                 }
                 self.hover_target = 1.0;

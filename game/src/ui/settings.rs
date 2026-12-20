@@ -12,10 +12,10 @@ use crate::input::platform::InputSource;
 use crate::ui::anim::{AnimEvent, PanelAnim};
 use crate::ui::text_renderer::TextRenderer;
 use crate::ui::{
-    button_clicked, checkbox_clicked, create_button, create_checkbox, create_panel, create_slider,
-    destroy_button, destroy_checkbox, destroy_panel, destroy_slider, refresh_checkbox, slider_drag,
-    update_button_hover, update_checkbox_hover, update_slider_hover, update_slider_thumb, Button,
-    Checkbox, Panel, Slider,
+    button_clicked, checkbox_clicked, create_button_modal, create_checkbox_modal, create_panel_modal,
+    create_slider_modal, destroy_button, destroy_checkbox, destroy_panel, destroy_slider,
+    refresh_checkbox_modal, slider_drag, update_button_hover, update_checkbox_hover,
+    update_slider_hover, update_slider_thumb, Button, Checkbox, Panel, Slider,
 };
 use crate::EcsAdapter;
 use specs::Entity;
@@ -229,7 +229,7 @@ impl Settings {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) {
-        let (entity, key) = text_renderer.set_text(
+        let (entity, key) = text_renderer.set_text_z(
             ecs,
             device,
             queue,
@@ -242,6 +242,7 @@ impl Settings {
             1.95,
             1.4,
             WHITE,
+            Z_UI_MODAL_TEXT,
         );
         self.pack_value = entity;
         self.pack_value_key = key;
@@ -312,7 +313,7 @@ impl Settings {
         queue: &wgpu::Queue,
     ) {
         let (text, color) = self.shader_value();
-        let (entity, key) = text_renderer.set_text(
+        let (entity, key) = text_renderer.set_text_z(
             ecs,
             device,
             queue,
@@ -325,6 +326,7 @@ impl Settings {
             1.95,
             1.2,
             color,
+            Z_UI_MODAL_TEXT,
         );
         self.shader_value = entity;
         self.shader_value_key = key;
@@ -354,28 +356,28 @@ impl Settings {
         self.apply_language_labels();
         // Recreate controls with new labels
         destroy_checkbox(ecs, &mut self.vsync);
-        create_checkbox(ecs, tr, device, queue, &mut self.vsync);
+        create_checkbox_modal(ecs, tr, device, queue, &mut self.vsync);
         destroy_slider(ecs, &mut self.zoom_speed);
-        create_slider(ecs, tr, device, queue, &mut self.zoom_speed);
+        create_slider_modal(ecs, tr, device, queue, &mut self.zoom_speed);
         destroy_checkbox(ecs, &mut self.music);
-        create_checkbox(ecs, tr, device, queue, &mut self.music);
+        create_checkbox_modal(ecs, tr, device, queue, &mut self.music);
         destroy_checkbox(ecs, &mut self.sfx);
-        create_checkbox(ecs, tr, device, queue, &mut self.sfx);
+        create_checkbox_modal(ecs, tr, device, queue, &mut self.sfx);
         destroy_button(ecs, &mut self.mods_button);
-        create_button(ecs, tr, device, queue, &mut self.mods_button);
+        create_button_modal(ecs, tr, device, queue, &mut self.mods_button);
         if self.show_menu_button {
             destroy_button(ecs, &mut self.menu_button);
-            create_button(ecs, tr, device, queue, &mut self.menu_button);
+            create_button_modal(ecs, tr, device, queue, &mut self.menu_button);
         }
         // labels
-        let (label, key) = tr.set_text(ecs, device, queue, self.pack_label, self.pack_label_key, crate::i18n::tr("texture_pack"), 44.0, -2.35, Self::PACK_ROW_Y, 2.8, 1.2, WHITE);
+        let (label, key) = tr.set_text_z(ecs, device, queue, self.pack_label, self.pack_label_key, crate::i18n::tr("texture_pack"), 44.0, -2.35, Self::PACK_ROW_Y, 2.8, 1.2, WHITE, Z_UI_MODAL_TEXT);
         self.pack_label = label; self.pack_label_key = key;
-        let (label, key) = tr.set_text(ecs, device, queue, self.shader_label, self.shader_label_key, crate::i18n::tr("shader"), 44.0, -2.35, Self::SHADER_ROW_Y, 2.8, 1.2, WHITE);
+        let (label, key) = tr.set_text_z(ecs, device, queue, self.shader_label, self.shader_label_key, crate::i18n::tr("shader"), 44.0, -2.35, Self::SHADER_ROW_Y, 2.8, 1.2, WHITE, Z_UI_MODAL_TEXT);
         self.shader_label = label; self.shader_label_key = key;
-        let (label, key) = tr.set_text(ecs, device, queue, self.lang_label, self.lang_label_key, crate::i18n::tr("language"), 44.0, -2.35, Self::LANG_ROW_Y, 2.8, 1.2, WHITE);
+        let (label, key) = tr.set_text_z(ecs, device, queue, self.lang_label, self.lang_label_key, crate::i18n::tr("language"), 44.0, -2.35, Self::LANG_ROW_Y, 2.8, 1.2, WHITE, Z_UI_MODAL_TEXT);
         self.lang_label = label; self.lang_label_key = key;
         if let Some(ent) = self.title.take() { ecs.delete_entity(ent); }
-        let title = tr.add_text_fit_width(ecs, device, queue, crate::i18n::tr("settings"), 48.0, 0.0, 2.8, 3.2, 2.0, WHITE);
+        let title = tr.add_text_fit_width_z(ecs, device, queue, crate::i18n::tr("settings"), 48.0, 0.0, 2.8, 3.2, 2.0, WHITE, Z_UI_MODAL_TEXT);
         self.title = Some(title);
         self.update_language_highlight(ecs);
     }
@@ -553,17 +555,17 @@ impl Settings {
             self.destroy_content(ecs);
         }
         self.open = true;
-        create_panel(ecs, device, queue, &mut self.panel);
-        create_checkbox(ecs, text_renderer, device, queue, &mut self.vsync);
-        create_slider(ecs, text_renderer, device, queue, &mut self.zoom_speed);
-        create_checkbox(ecs, text_renderer, device, queue, &mut self.music);
-        create_checkbox(ecs, text_renderer, device, queue, &mut self.sfx);
+        create_panel_modal(ecs, device, queue, &mut self.panel);
+        create_checkbox_modal(ecs, text_renderer, device, queue, &mut self.vsync);
+        create_slider_modal(ecs, text_renderer, device, queue, &mut self.zoom_speed);
+        create_checkbox_modal(ecs, text_renderer, device, queue, &mut self.music);
+        create_checkbox_modal(ecs, text_renderer, device, queue, &mut self.sfx);
         let saved = self.texture_pack_id();
         self.refresh_pack_list(saved.as_deref());
-        create_button(ecs, text_renderer, device, queue, &mut self.pack_prev);
-        create_button(ecs, text_renderer, device, queue, &mut self.pack_next);
-        create_panel(ecs, device, queue, &mut self.pack_value_bg);
-        let (label, key) = text_renderer.set_text(
+        create_button_modal(ecs, text_renderer, device, queue, &mut self.pack_prev);
+        create_button_modal(ecs, text_renderer, device, queue, &mut self.pack_next);
+        create_panel_modal(ecs, device, queue, &mut self.pack_value_bg);
+        let (label, key) = text_renderer.set_text_z(
             ecs,
             device,
             queue,
@@ -576,16 +578,17 @@ impl Settings {
             2.8,
             1.2,
             WHITE,
+            Z_UI_MODAL_TEXT,
         );
         self.pack_label = label;
         self.pack_label_key = key;
         self.update_pack_value(ecs, text_renderer, device, queue);
         let saved_shader = self.shader_id();
         self.refresh_shader_list(saved_shader.as_deref());
-        create_button(ecs, text_renderer, device, queue, &mut self.shader_prev);
-        create_button(ecs, text_renderer, device, queue, &mut self.shader_next);
-        create_panel(ecs, device, queue, &mut self.shader_value_bg);
-        let (label, key) = text_renderer.set_text(
+        create_button_modal(ecs, text_renderer, device, queue, &mut self.shader_prev);
+        create_button_modal(ecs, text_renderer, device, queue, &mut self.shader_next);
+        create_panel_modal(ecs, device, queue, &mut self.shader_value_bg);
+        let (label, key) = text_renderer.set_text_z(
             ecs,
             device,
             queue,
@@ -598,32 +601,33 @@ impl Settings {
             2.8,
             1.2,
             WHITE,
+            Z_UI_MODAL_TEXT,
         );
         self.shader_label = label;
         self.shader_label_key = key;
         self.update_shader_value(ecs, text_renderer, device, queue);
 
         // Language row
-        let (label, key) = text_renderer.set_text(
+        let (label, key) = text_renderer.set_text_z(
             ecs, device, queue, None, None,
-            crate::i18n::tr("language"), 44.0, -2.35, Self::LANG_ROW_Y, 2.8, 1.2, WHITE,
+            crate::i18n::tr("language"), 44.0, -2.35, Self::LANG_ROW_Y, 2.8, 1.2, WHITE, Z_UI_MODAL_TEXT,
         );
         self.lang_label = label;
         self.lang_label_key = key;
         let us = ecs.add_ui_sized(Self::LANG_US_X, Self::LANG_ROW_Y, Self::LANG_FLAG_W, Self::LANG_FLAG_H, "assets/tex/ui/flags/us.png", device, queue);
         let ru = ecs.add_ui_sized(Self::LANG_RU_X, Self::LANG_ROW_Y, Self::LANG_FLAG_W, Self::LANG_FLAG_H, "assets/tex/ui/flags/ru.png", device, queue);
-        ecs.update_transform_z(us, Z_UI_CONTROL);
-        ecs.update_transform_z(ru, Z_UI_CONTROL);
+        ecs.update_transform_z(us, Z_UI_MODAL_CONTROL);
+        ecs.update_transform_z(ru, Z_UI_MODAL_CONTROL);
         self.lang_us = Some(us);
         self.lang_ru = Some(ru);
         self.update_language_highlight(ecs);
 
-        create_button(ecs, text_renderer, device, queue, &mut self.mods_button);
+        create_button_modal(ecs, text_renderer, device, queue, &mut self.mods_button);
         if self.show_menu_button {
-            create_button(ecs, text_renderer, device, queue, &mut self.menu_button);
+            create_button_modal(ecs, text_renderer, device, queue, &mut self.menu_button);
         }
-        let title = text_renderer.add_text_fit_width(
-            ecs, device, queue, crate::i18n::tr("settings"), 48.0, 0.0, 2.8, 3.2, 2.0, WHITE,
+        let title = text_renderer.add_text_fit_width_z(
+            ecs, device, queue, crate::i18n::tr("settings"), 48.0, 0.0, 2.8, 3.2, 2.0, WHITE, Z_UI_MODAL_TEXT,
         );
         self.title = Some(title);
 
@@ -749,7 +753,7 @@ impl Settings {
         // Клик по галочке — переключаем vsync и перерисовываем чекбокс.
         if checkbox_clicked(&self.vsync, input, window_size) {
             self.vsync.checked = !self.vsync.checked;
-            refresh_checkbox(ecs, text_renderer, device, queue, &mut self.vsync);
+            refresh_checkbox_modal(ecs, text_renderer, device, queue, &mut self.vsync);
             self.vsync_toggled = true;
             crate::audio::play("click");
             return true;
@@ -774,7 +778,7 @@ impl Settings {
         // Чекбокс «Музыка»
         if checkbox_clicked(&self.music, input, window_size) {
             self.music.checked = !self.music.checked;
-            refresh_checkbox(ecs, text_renderer, device, queue, &mut self.music);
+            refresh_checkbox_modal(ecs, text_renderer, device, queue, &mut self.music);
             self.music_toggled = true;
             crate::audio::play("click");
             return true;
@@ -783,7 +787,7 @@ impl Settings {
         // Чекбокс «Звуковые эффекты»
         if checkbox_clicked(&self.sfx, input, window_size) {
             self.sfx.checked = !self.sfx.checked;
-            refresh_checkbox(ecs, text_renderer, device, queue, &mut self.sfx);
+            refresh_checkbox_modal(ecs, text_renderer, device, queue, &mut self.sfx);
             self.sfx_toggled = true;
             crate::audio::play("click");
             return true;

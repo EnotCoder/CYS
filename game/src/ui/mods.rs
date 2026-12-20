@@ -12,9 +12,9 @@ use crate::ui::anim::{AnimEvent, PanelAnim};
 use crate::ui::system::{is_inside, ndc_to_ui};
 use crate::ui::text_renderer::TextRenderer;
 use crate::ui::{
-    button_clicked, checkbox_clicked, create_button, create_checkbox, create_panel, destroy_button,
-    destroy_checkbox, destroy_panel, refresh_checkbox, update_button_hover, update_checkbox_hover,
-    Button, Checkbox, Panel,
+    button_clicked, checkbox_clicked, create_button_modal, create_checkbox_modal,
+    create_panel_modal, destroy_button, destroy_checkbox, destroy_panel, refresh_checkbox_modal,
+    update_button_hover, update_checkbox_hover, Button, Checkbox, Panel,
 };
 use crate::EcsAdapter;
 use specs::Entity;
@@ -265,7 +265,7 @@ impl Mods {
         let (status, color) = self.status(&info);
         let text = Self::status_text(&info, &status);
         let row = &mut self.rows[row_index];
-        let (entity, key) = text_renderer.set_text(
+        let (entity, key) = text_renderer.set_text_z(
             ecs,
             device,
             queue,
@@ -278,6 +278,7 @@ impl Mods {
             STATUS_W,
             0.8,
             color,
+            crate::core::constants::Z_UI_MODAL_TEXT,
         );
         row.status = entity;
         row.status_key = key;
@@ -327,7 +328,7 @@ impl Mods {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) {
-        let (entity, key) = text_renderer.set_text(
+        let (entity, key) = text_renderer.set_text_z(
             ecs,
             device,
             queue,
@@ -340,6 +341,7 @@ impl Mods {
             8.8,
             0.8,
             color,
+            crate::core::constants::Z_UI_MODAL_TEXT,
         );
         self.hint = entity;
         self.hint_key = key;
@@ -381,7 +383,7 @@ impl Mods {
         if conflicts > 0 {
             text.push_str(&format!(" · {conflicts} conflicts"));
         }
-        let (entity, key) = text_renderer.set_text(
+        let (entity, key) = text_renderer.set_text_z(
             ecs,
             device,
             queue,
@@ -394,6 +396,7 @@ impl Mods {
             2.5,
             0.8,
             GOLD,
+            crate::core::constants::Z_UI_MODAL_TEXT,
         );
         self.count = entity;
         self.count_key = key;
@@ -408,7 +411,7 @@ impl Mods {
     ) {
         if self.mods.is_empty() {
             const TEXT: &str = "No mods found — add a folder with mod.json to assets/mods/";
-            let (entity, key) = text_renderer.set_text(
+            let (entity, key) = text_renderer.set_text_z(
                 ecs,
                 device,
                 queue,
@@ -421,6 +424,7 @@ impl Mods {
                 8.4,
                 0.8,
                 GRAY,
+                crate::core::constants::Z_UI_MODAL_TEXT,
             );
             self.empty = entity;
             self.empty_key = key;
@@ -441,7 +445,7 @@ impl Mods {
         } else {
             "R or Refresh rescans the mods folder"
         };
-        let (entity, key) = text_renderer.set_text(
+        let (entity, key) = text_renderer.set_text_z(
             ecs,
             device,
             queue,
@@ -454,6 +458,7 @@ impl Mods {
             8.0,
             0.7,
             GRAY,
+            crate::core::constants::Z_UI_MODAL_TEXT,
         );
         self.tip = entity;
         self.tip_key = key;
@@ -495,12 +500,12 @@ impl Mods {
                 base_alpha,
                 TEX_BUTTON,
             );
-            create_panel(ecs, device, queue, &mut background);
+            create_panel_modal(ecs, device, queue, &mut background);
             let name: String = info.name.chars().take(24).collect();
             let checked = self.enabled.iter().any(|id| id == &info.id);
             let mut checkbox = Checkbox::new(CHECKBOX_X, Self::row_y(index), &name, checked);
             checkbox.font_size = 30.0;
-            create_checkbox(ecs, text_renderer, device, queue, &mut checkbox);
+            create_checkbox_modal(ecs, text_renderer, device, queue, &mut checkbox);
             self.rows.push(ModRow {
                 checkbox,
                 status: None,
@@ -531,7 +536,7 @@ impl Mods {
             device,
             queue,
         );
-        ecs.update_transform_z(entity, Z_UI_SCROLL_THUMB);
+        ecs.update_transform_z(entity, crate::core::constants::Z_UI_MODAL_SCROLL_THUMB);
         ecs.update_sprite_alpha(entity, 0.95);
         self.thumb = Some(entity);
     }
@@ -551,7 +556,7 @@ impl Mods {
                 device,
                 queue,
             );
-            ecs.update_transform_z(track, Z_UI_CONTROL);
+            ecs.update_transform_z(track, crate::core::constants::Z_UI_MODAL_CONTROL);
             ecs.update_sprite_alpha(track, 0.9);
             self.track = Some(track);
         }
@@ -666,13 +671,24 @@ impl Mods {
         self.scroll_offset = 0;
         self.drag_start_y = None;
         self.thumb_dragging = false;
-        create_panel(ecs, device, queue, &mut self.panel);
-        create_panel(ecs, device, queue, &mut self.header);
-        create_panel(ecs, device, queue, &mut self.divider);
-        self.title = Some(text_renderer.add_text_fit(
-            ecs, device, queue, crate::i18n::tr("mods"), 54.0, -3.55, HEADER_Y, 2.0, 1.0, 1.0, GOLD,
+        create_panel_modal(ecs, device, queue, &mut self.panel);
+        create_panel_modal(ecs, device, queue, &mut self.header);
+        create_panel_modal(ecs, device, queue, &mut self.divider);
+        self.title = Some(text_renderer.add_text_fit_z(
+            ecs,
+            device,
+            queue,
+            crate::i18n::tr("mods"),
+            54.0,
+            -3.55,
+            HEADER_Y,
+            2.0,
+            1.0,
+            1.0,
+            GOLD,
+            crate::core::constants::Z_UI_MODAL_TEXT,
         ));
-        self.subtitle = Some(text_renderer.add_text_fit(
+        self.subtitle = Some(text_renderer.add_text_fit_z(
             ecs,
             device,
             queue,
@@ -684,6 +700,7 @@ impl Mods {
             0.8,
             1.0,
             GRAY,
+            crate::core::constants::Z_UI_MODAL_TEXT,
         ));
         self.update_header_texts(ecs, text_renderer, device, queue);
         self.sync_scrollbar(ecs, device, queue);
@@ -692,8 +709,8 @@ impl Mods {
         let (hint, color) = self.default_hint();
         self.set_hint_text(&hint, color, ecs, text_renderer, device, queue);
         self.update_tip_text(ecs, text_renderer, device, queue);
-        create_button(ecs, text_renderer, device, queue, &mut self.refresh_button);
-        create_button(ecs, text_renderer, device, queue, &mut self.close_button);
+        create_button_modal(ecs, text_renderer, device, queue, &mut self.refresh_button);
+        create_button_modal(ecs, text_renderer, device, queue, &mut self.close_button);
 
         let entities = self.collect_entities();
         self.anim.start_open(ecs, entities);
@@ -908,7 +925,7 @@ impl Mods {
                 };
                 let checked = !self.rows[index].checkbox.checked;
                 self.rows[index].checkbox.checked = checked;
-                refresh_checkbox(
+                refresh_checkbox_modal(
                     ecs,
                     text_renderer,
                     device,

@@ -396,8 +396,8 @@ impl Inventory {
                             device,
                             queue,
                         );
-                        // Замок рисуется поверх иконки предмета (следующий под-слой Z_UI).
-                        ecs.update_transform_z(lock, Z_UI_TEXT);
+                        // Замок рисуется поверх иконки предмета, но ниже подсказок/окон.
+                        ecs.update_transform_z(lock, Z_UI_HOTBAR);
                         self.lock_entities.push(PlacedEntity {
                             ent: lock,
                             base_x: SLOT_BAR_X + col as f32 + LOCK_OFFSET_X,

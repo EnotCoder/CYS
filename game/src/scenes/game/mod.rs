@@ -300,16 +300,27 @@ impl GameScene {
             return;
         }
 
-        // Handle card button clicks (do not block rest of game)
-        if let Some((mx, my)) = input.cursor() {
-            let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
-            if input.mouse_pressed(winit::event::MouseButton::Left) {
-                if self.tutorial.handle_click(ecs, wx, wy) {
-                    // persist "don't auto-show again" for skip/hide
-                    if self.tutorial.is_dismissed() {
-                        if let Some(id) = self.world_id { self.save_to_disk(ecs, id); }
+        // Handle card button clicks (do not block rest of game).
+        // Когда поверх открыто окно/диалог, карточка-подсказка лежит под ним
+        // и не должна перехватывать клики.
+        let ui_above_tutorial = self.settings.open
+            || self.mods.open
+            || self.shop.open
+            || self.weather.open
+            || self.inventory.open
+            || self.inventory.mode
+            || self.peter_deal.is_some();
+        if !ui_above_tutorial {
+            if let Some((mx, my)) = input.cursor() {
+                let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
+                if input.mouse_pressed(winit::event::MouseButton::Left) {
+                    if self.tutorial.handle_click(ecs, wx, wy) {
+                        // persist "don't auto-show again" for skip/hide
+                        if self.tutorial.is_dismissed() {
+                            if let Some(id) = self.world_id { self.save_to_disk(ecs, id); }
+                        }
+                        return;
                     }
-                    return;
                 }
             }
         }
@@ -999,8 +1010,8 @@ impl Scene for GameScene {
             crate::audio::play("click");
         }
 
-        // Кнопка настроек (иконка gear) — неактивна, пока открыты магазин или погода
-        if !self.shop.open && !self.weather.open && self.peter_deal.is_none() {
+        // Кнопка настроек (иконка gear) — неактивна, пока открыто любое окно
+        if !self.shop.open && !self.weather.open && !self.mods.open && self.peter_deal.is_none() {
             if let Some((mx, my)) = input.cursor() {
                 let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
                 if input.mouse_pressed(winit::event::MouseButton::Left)
@@ -1025,8 +1036,8 @@ impl Scene for GameScene {
             }
         }
 
-        // Кнопка магазина — неактивна, пока открыты настройки или погода
-        if !self.settings.open && !self.weather.open && self.peter_deal.is_none() {
+        // Кнопка магазина — неактивна, пока открыты настройки/моды/погода
+        if !self.settings.open && !self.mods.open && !self.weather.open && self.peter_deal.is_none() {
             if let Some((mx, my)) = input.cursor() {
                 let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
                 if input.mouse_pressed(winit::event::MouseButton::Left)
@@ -1049,8 +1060,8 @@ impl Scene for GameScene {
             }
         }
 
-        // Кнопка погоды — неактивна, пока открыты настройки или магазин
-        if !self.settings.open && !self.shop.open {
+        // Кнопка погоды — неактивна, пока открыты настройки/моды/магазин
+        if !self.settings.open && !self.mods.open && !self.shop.open && self.peter_deal.is_none() {
             if let Some((mx, my)) = input.cursor() {
                 let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
                 if input.mouse_pressed(winit::event::MouseButton::Left)
@@ -1105,7 +1116,10 @@ impl Scene for GameScene {
                 .handle_input(ecs, text_renderer, device, queue, input, window_size);
             if self.settings.mods_requested {
                 self.settings.mods_requested = false;
-                self.settings.close(ecs);
+                // Settings и Mods никогда не должны быть видны одновременно:
+                // убираем настройки сразу (без анимации затухания), затем
+                // открываем окно модов.
+                self.settings.reset(ecs);
                 self.mods.open(ecs, text_renderer, device, queue);
                 return SceneAction::None;
             }
@@ -1167,6 +1181,7 @@ impl Scene for GameScene {
                 if input.mouse_pressed(winit::event::MouseButton::Left) && !inside {
                     self.mods.close(ecs);
                     crate::audio::play("click");
+                    return SceneAction::None;
                 }
             }
             self.mods
@@ -1181,6 +1196,7 @@ impl Scene for GameScene {
                 self.mods
                     .refresh_statuses(ecs, text_renderer, device, queue);
             }
+            return SceneAction::None;
         }
 
         // --- Сделка с Питером: диалог подтверждения ---
@@ -1358,7 +1374,7 @@ impl Scene for GameScene {
             let switch_level = result.4;
 
             // --- Inv button (toggle inventory) ---
-            if input.mouse_pressed(winit::event::MouseButton::Left) {
+            if !ui_block && input.mouse_pressed(winit::event::MouseButton::Left) {
                 if let Some((mx, my)) = input.cursor() {
                     let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
                     if (wx - INV_BTN_X).abs() < TILE_HALF
@@ -1376,7 +1392,7 @@ impl Scene for GameScene {
             }
 
             // --- Toggle active/not active ---
-            if input.mouse_pressed(winit::event::MouseButton::Left) && !self.inventory.mode {
+            if !ui_block && input.mouse_pressed(winit::event::MouseButton::Left) && !self.inventory.mode {
                 if let Some((mx, my)) = input.cursor() {
                     let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
                     // Кнопка "открыт/закрыт": переключает доступность магазина для покупателей

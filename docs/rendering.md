@@ -89,10 +89,13 @@ Lower `z` draws first. Values live in `engine/src/gfx/constants.rs`:
 ```
 Z_MAP=0.0 → Z_CARPET=1.0 → Z_LIGHT=1.2 → Z_DECOR=1.5 (Z_DOOR)
 → Z_NPC=1.8 → Z_WEATHER=1.9 → Z_CURSOR=2.0
-→ Z_UI_BACKDROP=2.99 → Z_UI=3.0 → Z_UI_HOTBAR=3.002
-→ Z_UI_HOTBAR_CURSOR=3.003 → Z_UI_PANEL=3.004
-→ Z_UI_CONTROL=3.0045 → Z_UI_SCROLL_THUMB=3.0046
-→ Z_UI_TEXT=3.005 → tooltips → dialogs
+→ Z_UI_BACKDROP=2.99 → Z_UI_TOOLTIP_BG=2.995 → Z_UI_TOOLTIP_TEXT=2.996
+→ Z_UI=3.0 → Z_UI_HOTBAR=3.002 → Z_UI_HOTBAR_CURSOR=3.003
+→ Z_UI_PANEL=3.004 → Z_UI_CONTROL=3.0045 → Z_UI_SCROLL_THUMB=3.0046
+→ Z_UI_TEXT=3.005 → Z_UI_DIALOG_DIM=3.006 → Z_UI_DIALOG=3.007
+→ Z_UI_DIALOG_TEXT=3.008 → Z_UI_MODAL_PANEL=3.020
+→ Z_UI_MODAL_CONTROL=3.021 → Z_UI_MODAL_SCROLL_THUMB=3.0215
+→ Z_UI_MODAL_TEXT=3.022
 ```
 
 The door lives at `Z_DECOR` (not `Z_MAP`) because its open texture is
@@ -102,11 +105,19 @@ It is one fixed sprite with a `path@2x2` footprint, not four atlas tiles.
 Placement/removal particles share `Z_WEATHER` with snow and rain: they are the
 same kind of short-lived sprite, so they need no new layer or pipeline.
 
-UI sub-layers: backdrops `Z_UI_BACKDROP` 2.99, base UI `Z_UI` 3.0,
+UI sub-layers: backdrops `Z_UI_BACKDROP` 2.99, hover and tutorial hints
+`Z_UI_TOOLTIP_BG` 2.995 / `Z_UI_TOOLTIP_TEXT` 2.996, base UI `Z_UI` 3.0,
 `Z_UI_HOTBAR` 3.002, `Z_UI_HOTBAR_CURSOR` 3.003, window backgrounds
 `Z_UI_PANEL` 3.004, controls inside windows `Z_UI_CONTROL` 3.0045,
 scroll/slider handles `Z_UI_SCROLL_THUMB` 3.0046, `Z_UI_TEXT` 3.005,
-tooltip background 3.01 / text 3.02, dialog dim 3.03 / panel 3.035 / text 3.04.
+dialog dim/panel/text 3.006/3.007/3.008, and the top-level modal windows
+(Settings and Mods) `Z_UI_MODAL_PANEL` 3.020 / `Z_UI_MODAL_CONTROL` 3.021 /
+`Z_UI_MODAL_SCROLL_THUMB` 3.0215 / `Z_UI_MODAL_TEXT` 3.022.
+
+Hints and tooltips sit below all windows so they never cover panels. Ordinary
+windows (inventory, shop, weather, dialogs) share the middle band, while
+Settings and Mods use the upper modal band and are mutually exclusive with
+each other and with other gameplay windows.
 
 Window panels sit above base UI so the inventory and hotbar cannot bleed
 through a modal, but below `Z_UI_CONTROL` so their own buttons always draw on

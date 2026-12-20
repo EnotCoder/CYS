@@ -53,6 +53,21 @@ pub fn is_clicked(
 //  Panel
 // ========================================================================
 
+fn create_panel_with_z(
+    ecs: &mut EcsAdapter,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    panel: &mut Panel,
+    z: f32,
+) {
+    destroy_panel(ecs, panel);
+    let tex = panel.texture.unwrap_or("assets/tex/dev_tools/black.png");
+    let ent = ecs.add_ui_sized(panel.x, panel.y, panel.w, panel.h, tex, device, queue);
+    ecs.update_transform_z(ent, z);
+    ecs.update_sprite_alpha(ent, panel.alpha);
+    panel.entity = Some(ent);
+}
+
 /// Ставит полупрозрачную прямоугольную подложку с заданными размерами.
 /// Перед созданием старая подложка уничтожается.
 pub fn create_panel(
@@ -61,12 +76,16 @@ pub fn create_panel(
     queue: &wgpu::Queue,
     panel: &mut Panel,
 ) {
-    destroy_panel(ecs, panel);
-    let tex = panel.texture.unwrap_or("assets/tex/dev_tools/black.png");
-    let ent = ecs.add_ui_sized(panel.x, panel.y, panel.w, panel.h, tex, device, queue);
-    ecs.update_transform_z(ent, Z_UI_PANEL);
-    ecs.update_sprite_alpha(ent, panel.alpha);
-    panel.entity = Some(ent);
+    create_panel_with_z(ecs, device, queue, panel, Z_UI_PANEL);
+}
+
+pub fn create_panel_modal(
+    ecs: &mut EcsAdapter,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    panel: &mut Panel,
+) {
+    create_panel_with_z(ecs, device, queue, panel, Z_UI_MODAL_PANEL);
 }
 
 /// Удаляет спрайт подложки из ECS.
@@ -80,22 +99,23 @@ pub fn destroy_panel(ecs: &mut EcsAdapter, panel: &mut Panel) {
 //  Button
 // ========================================================================
 
-/// Создаёт фон кнопки и текст подписи; старые сущности удаляются.
-pub fn create_button(
+fn create_button_with_z(
     ecs: &mut EcsAdapter,
     text_renderer: &mut TextRenderer,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     btn: &mut Button,
+    z: f32,
+    text_z: f32,
 ) {
     destroy_button(ecs, btn);
     let tex = btn.texture.unwrap_or(TEX_BUTTON);
     let bg = ecs.add_ui_sized(btn.x, btn.y, btn.w, btn.h, tex, device, queue);
-    ecs.update_transform_z(bg, Z_UI_CONTROL);
+    ecs.update_transform_z(bg, z);
     ecs.update_sprite_scale(bg, btn.hover_scale);
     btn.bg = Some(bg);
     if !btn.label.is_empty() {
-        let label = text_renderer.add_text_fit(
+        let label = text_renderer.add_text_fit_z(
             ecs,
             device,
             queue,
@@ -107,9 +127,31 @@ pub fn create_button(
             btn.h,
             1.0,
             WHITE,
+            text_z,
         );
         btn.text = Some(label);
     }
+}
+
+/// Создаёт фон кнопки и текст подписи; старые сущности удаляются.
+pub fn create_button(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    btn: &mut Button,
+) {
+    create_button_with_z(ecs, text_renderer, device, queue, btn, Z_UI_CONTROL, Z_UI_TEXT);
+}
+
+pub fn create_button_modal(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    btn: &mut Button,
+) {
+    create_button_with_z(ecs, text_renderer, device, queue, btn, Z_UI_MODAL_CONTROL, Z_UI_MODAL_TEXT);
 }
 
 /// Удаляет фон и текст кнопки из ECS.
@@ -161,14 +203,14 @@ const CHECKBOX_BOX_SIZE: f32 = 0.4;
 const CHECKBOX_TEXT_WIDTH: f32 = 2.5;
 const CHECKBOX_TEXT_GAP: f32 = 0.08;
 
-/// Создаёт галочку и подпись; текстура галочки зависит от состояния checked.
-/// Ключи спрайтов сохраняются, чтобы корректно очищать кэш.
-pub fn create_checkbox(
+fn create_checkbox_with_z(
     ecs: &mut EcsAdapter,
     text_renderer: &mut TextRenderer,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     checkbox: &mut Checkbox,
+    z: f32,
+    text_z: f32,
 ) {
     destroy_checkbox(ecs, checkbox);
     let tex = if checkbox.checked {
@@ -185,13 +227,13 @@ pub fn create_checkbox(
         device,
         queue,
     );
-    ecs.update_transform_z(box_ent, Z_UI_CONTROL);
+    ecs.update_transform_z(box_ent, z);
     ecs.update_sprite_scale(box_ent, checkbox.hover_scale);
     let box_key = crate::core::util::sprite_cache_key("ui", tex, [0, 0], [1, 1], 1.0);
     checkbox.box_entity = Some(box_ent);
     checkbox.box_sprite_key = Some(box_key);
     let lx = checkbox.x + CHECKBOX_BOX_SIZE / 2.0 + CHECKBOX_TEXT_GAP + CHECKBOX_TEXT_WIDTH / 2.0;
-    let label_ent = text_renderer.add_text_fit(
+    let label_ent = text_renderer.add_text_fit_z(
         ecs,
         device,
         queue,
@@ -203,10 +245,33 @@ pub fn create_checkbox(
         0.9,
         2.0,
         WHITE,
+        text_z,
     );
-    let label_key = text_renderer.sprite_cache_key_of(ecs, label_ent, Z_UI_TEXT);
+    let label_key = text_renderer.sprite_cache_key_of(ecs, label_ent, text_z);
     checkbox.label_entity = Some(label_ent);
     checkbox.label_sprite_key = label_key;
+}
+
+/// Создаёт галочку и подпись; текстура галочки зависит от состояния checked.
+/// Ключи спрайтов сохраняются, чтобы корректно очищать кэш.
+pub fn create_checkbox(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    checkbox: &mut Checkbox,
+) {
+    create_checkbox_with_z(ecs, text_renderer, device, queue, checkbox, Z_UI_CONTROL, Z_UI_TEXT);
+}
+
+pub fn create_checkbox_modal(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    checkbox: &mut Checkbox,
+) {
+    create_checkbox_with_z(ecs, text_renderer, device, queue, checkbox, Z_UI_MODAL_CONTROL, Z_UI_MODAL_TEXT);
 }
 
 /// Удаляет сущности и ключи из кэша спрайтов.
@@ -247,6 +312,26 @@ pub fn refresh_checkbox(
     checkbox: &mut Checkbox,
 ) {
     create_checkbox(ecs, text_renderer, device, queue, checkbox);
+}
+
+/// То же для модальных окон (Settings/Mods): галочка и подпись остаются
+/// на верхнем modal-слое после перерисовки.
+pub fn refresh_checkbox_modal(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    checkbox: &mut Checkbox,
+) {
+    create_checkbox_with_z(
+        ecs,
+        text_renderer,
+        device,
+        queue,
+        checkbox,
+        Z_UI_MODAL_CONTROL,
+        Z_UI_MODAL_TEXT,
+    );
 }
 
 /// true, если клик пришёлся по галочке (небольшой запас вокруг неё).
@@ -325,13 +410,15 @@ pub(crate) fn slider_thumb_x(slider: &Slider) -> f32 {
     start + (end - start) * t
 }
 
-/// Создаёт дорожку, ползунок и подпись слайдера.
-pub fn create_slider(
+fn create_slider_with_z(
     ecs: &mut EcsAdapter,
     text_renderer: &mut TextRenderer,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     slider: &mut Slider,
+    track_z: f32,
+    thumb_z: f32,
+    text_z: f32,
 ) {
     destroy_slider(ecs, slider);
 
@@ -344,7 +431,7 @@ pub fn create_slider(
         device,
         queue,
     );
-    ecs.update_transform_z(track, Z_UI_CONTROL);
+    ecs.update_transform_z(track, track_z);
     slider.track = Some(track);
 
     let thumb_x = slider_thumb_x(slider);
@@ -357,12 +444,12 @@ pub fn create_slider(
         device,
         queue,
     );
-    ecs.update_transform_z(thumb, Z_UI_SCROLL_THUMB);
+    ecs.update_transform_z(thumb, thumb_z);
     ecs.update_sprite_scale(thumb, slider.hover_scale);
     slider.thumb = Some(thumb);
 
     let ly = slider.y + SLIDER_LABEL_Y_OFFSET;
-    let label = text_renderer.add_text_fit(
+    let label = text_renderer.add_text_fit_z(
         ecs,
         device,
         queue,
@@ -374,10 +461,32 @@ pub fn create_slider(
         0.8,
         2.0,
         WHITE,
+        text_z,
     );
-    let label_key = text_renderer.sprite_cache_key_of(ecs, label, Z_UI_TEXT);
+    let label_key = text_renderer.sprite_cache_key_of(ecs, label, text_z);
     slider.label_entity = Some(label);
     slider.label_sprite_key = label_key;
+}
+
+/// Создаёт дорожку, ползунок и подпись слайдера.
+pub fn create_slider(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    slider: &mut Slider,
+) {
+    create_slider_with_z(ecs, text_renderer, device, queue, slider, Z_UI_CONTROL, Z_UI_SCROLL_THUMB, Z_UI_TEXT);
+}
+
+pub fn create_slider_modal(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    slider: &mut Slider,
+) {
+    create_slider_with_z(ecs, text_renderer, device, queue, slider, Z_UI_MODAL_CONTROL, Z_UI_MODAL_SCROLL_THUMB, Z_UI_MODAL_TEXT);
 }
 
 /// Удаляет дорожку, ползунок, подпись и кэш-ключ слайдера.

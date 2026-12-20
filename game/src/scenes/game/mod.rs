@@ -1002,16 +1002,22 @@ impl Scene for GameScene {
                 } else {
                     self.shop.close(ecs);
                 }
+            } else if self.mods.open {
+                self.mods.reset(ecs);
             } else if self.settings.open {
                 self.settings.close(ecs);
             } else {
+                // Единственное окно из пары Settings/Mods: перед открытием
+                // настроек Mods гарантированно закрывается.
+                self.mods.reset(ecs);
                 self.settings.open(ecs, text_renderer, device, queue);
             }
             crate::audio::play("click");
         }
 
-        // Кнопка настроек (иконка gear) — неактивна, пока открыто любое окно
-        if !self.shop.open && !self.weather.open && !self.mods.open && self.peter_deal.is_none() {
+        // Кнопка настроек (иконка gear) — неактивна, пока открыты магазин/погода/диалог;
+        // при открытых Mods переключает на Settings, закрывая Mods.
+        if !self.shop.open && !self.weather.open && self.peter_deal.is_none() {
             if let Some((mx, my)) = input.cursor() {
                 let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
                 if input.mouse_pressed(winit::event::MouseButton::Left)
@@ -1021,6 +1027,7 @@ impl Scene for GameScene {
                     if self.settings.open {
                         self.settings.close(ecs);
                     } else {
+                        self.mods.reset(ecs);
                         self.settings.open(ecs, text_renderer, device, queue);
                     }
                     crate::audio::play("click");
@@ -1173,6 +1180,9 @@ impl Scene for GameScene {
             }
         } else if self.mods.open {
             // --- Окно модов: галочки вкл/выкл, статус, подсказка о перезапуске ---
+            // Ветка завершает кадр через return, поэтому анимацию окна
+            // прокручиваем здесь (иначе панель застревает на старте открытия).
+            self.mods.tick(ecs, dt);
             self.mods.tick_hover(ecs, input, window_size, dt);
             if let Some((mx, my)) = input.cursor() {
                 let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);

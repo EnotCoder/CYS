@@ -9,7 +9,9 @@
 // ========================================================================
 
 use crate::core::constants::{
-    TEX_BOB_IDLE, TEX_BUTTON, TEX_MARK_IDLE, TEX_PLAYER_IDLE, TEX_SASHA_IDLE,
+    TEX_ALICE_IDLE, TEX_BOB_IDLE, TEX_BUTTON, TEX_KATE_IDLE, TEX_MARK_IDLE, TEX_PAVEL_IDLE,
+    TEX_PLAYER_IDLE, TEX_SASHA_IDLE, TEX_THINK_CANDY, TEX_THINK_CASSA, TEX_THINK_PETER_SHOP,
+    TEX_THINK_RACK, TEX_THINK_SAD,
 };
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -193,7 +195,15 @@ pub fn prewarm_paths(object_paths: &[String]) {
             TEX_BOB_IDLE,
             TEX_PLAYER_IDLE,
             TEX_SASHA_IDLE,
+            TEX_ALICE_IDLE,
+            TEX_KATE_IDLE,
+            TEX_PAVEL_IDLE,
             TEX_MARK_IDLE,
+            TEX_THINK_RACK,
+            TEX_THINK_CASSA,
+            TEX_THINK_CANDY,
+            TEX_THINK_PETER_SHOP,
+            TEX_THINK_SAD,
             TEX_BUTTON,
         ]
         .iter()

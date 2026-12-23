@@ -46,6 +46,10 @@ pub const Z_UI_HOTBAR_CURSOR: f32 = 3.003;
 // (магазин, погода, диалоги) и модальных окон Settings/Mods.
 pub const Z_UI_TOOLTIP_BG: f32 = 3.0035;
 pub const Z_UI_TOOLTIP_TEXT: f32 = 3.0036;
+// Облачко мысли над покупателем: под подсказками инвентаря и окнами.
+pub const Z_UI_THOUGHT_BG: f32 = 3.0034;
+pub const Z_UI_THOUGHT_ICON: f32 = 3.0035;
+pub const Z_UI_THOUGHT_TEXT: f32 = 3.0036;
 // Подложки окон и панелей: выше базового UI, но под своими элементами.
 pub const Z_UI_PANEL: f32 = 3.004;
 // Кнопки, чекбоксы, слайдеры и иконки внутри окон — поверх подложки.
@@ -110,6 +114,8 @@ pub const CAMERA_MAP_MAX_Y: f32 = 13.0;
 // === NPC ===
 /// Масштаб спрайта покупателя (движение/анимация — в scripts/config.lua)
 pub const NPC_SCALE: f32 = 1.5;
+/// Половина стороны хитбокса покупателя в мировых координатах.
+pub const NPC_HIT_HALF: f32 = NPC_SCALE * 0.5;
 
 // === Текстовые текстуры игрока ===
 pub const TEX_PLAYER_IDLE: &str = "assets/tex/characters/player/player.png";
@@ -124,6 +130,18 @@ pub const TEX_SASHA_IDLE: &str = "assets/tex/characters/sasha/sasha.png";
 pub const TEX_SASHA_WALK_1: &str = "assets/tex/characters/sasha/sasha_walk_1.png";
 pub const TEX_SASHA_WALK_2: &str = "assets/tex/characters/sasha/sasha_walk_2.png";
 
+pub const TEX_ALICE_IDLE: &str = "assets/tex/characters/alice/alice.png";
+pub const TEX_ALICE_WALK_1: &str = "assets/tex/characters/alice/alice_walk_1.png";
+pub const TEX_ALICE_WALK_2: &str = "assets/tex/characters/alice/alice_walk_2.png";
+
+pub const TEX_KATE_IDLE: &str = "assets/tex/characters/kate/kate.png";
+pub const TEX_KATE_WALK_1: &str = "assets/tex/characters/kate/kate_walk_1.png";
+pub const TEX_KATE_WALK_2: &str = "assets/tex/characters/kate/kate_walk_2.png";
+
+pub const TEX_PAVEL_IDLE: &str = "assets/tex/characters/pavel/pavel.png";
+pub const TEX_PAVEL_WALK_1: &str = "assets/tex/characters/pavel/pavel_walk_1.png";
+pub const TEX_PAVEL_WALK_2: &str = "assets/tex/characters/pavel/pavel_walk_2.png";
+
 pub const TEX_MARK_FACE: &str = "assets/tex/characters/mark_salesman/mark_full_face.png";
 pub const TEX_MARK_IDLE: &str = "assets/tex/characters/mark_salesman/mark.png";
 pub const TEX_MARK_WALK_1: &str = "assets/tex/characters/mark_salesman/mark_walk_1.png";
@@ -135,6 +153,13 @@ pub const TEX_MARK_WALK_2: &str = "assets/tex/characters/mark_salesman/mark_walk
 // === Питер (конкурент) ===
 // Стоит у синего магазина слева и предлагает выкупить его бизнес.
 pub const TEX_PETER: &str = "assets/tex/characters/peter_businessman/peter.png";
+
+// === Мысли покупателей (облачка 16×16) ===
+pub const TEX_THINK_RACK: &str = "assets/tex/ui/think_npc/think_rack.png";
+pub const TEX_THINK_CASSA: &str = "assets/tex/ui/think_npc/think_cassa.png";
+pub const TEX_THINK_CANDY: &str = "assets/tex/ui/think_npc/think_candy.png";
+pub const TEX_THINK_PETER_SHOP: &str = "assets/tex/ui/think_npc/think_peter_shop.png";
+pub const TEX_THINK_SAD: &str = "assets/tex/ui/think_npc/think_sad.png";
 pub const PETER_X: i32 = -16;
 pub const PETER_Y: i32 = -7;
 /// Точка у двери синего магазина конкурента: сюда уходят "потерянные" покупатели.

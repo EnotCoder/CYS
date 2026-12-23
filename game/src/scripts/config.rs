@@ -31,8 +31,14 @@ pub struct BalanceConfig {
     pub fade_secs: f64,
     // === Движение/анимация NPC ===
     pub npc_speed: f32,
+    pub npc_speed_jitter: f32,
     pub walk_anim_interval: f64,
     pub npc_fade_speed: f32,
+    pub npc_micro_pause_chance: f64,
+    pub npc_micro_pause_min_secs: f64,
+    pub npc_micro_pause_max_secs: f64,
+    pub npc_micro_pause_interval_min_secs: f64,
+    pub npc_micro_pause_interval_max_secs: f64,
     pub spawn_x: i32,
     pub spawn_y: i32,
     // === Покупатель ===
@@ -144,8 +150,30 @@ impl BalanceConfig {
         cfg.night_secs = get_f64(get("night_secs"), cfg.night_secs);
         cfg.fade_secs = get_f64(get("fade_secs"), cfg.fade_secs);
         cfg.npc_speed = get_f64(get("npc_speed"), cfg.npc_speed as f64) as f32;
+        cfg.npc_speed_jitter =
+            get_f64(get("npc_speed_jitter"), cfg.npc_speed_jitter as f64) as f32;
         cfg.walk_anim_interval = get_f64(get("walk_anim_interval"), cfg.walk_anim_interval);
         cfg.npc_fade_speed = get_f64(get("npc_fade_speed"), cfg.npc_fade_speed as f64) as f32;
+        cfg.npc_micro_pause_chance = get_f64(
+            get("npc_micro_pause_chance"),
+            cfg.npc_micro_pause_chance,
+        );
+        cfg.npc_micro_pause_min_secs = get_f64(
+            get("npc_micro_pause_min_secs"),
+            cfg.npc_micro_pause_min_secs,
+        );
+        cfg.npc_micro_pause_max_secs = get_f64(
+            get("npc_micro_pause_max_secs"),
+            cfg.npc_micro_pause_max_secs,
+        );
+        cfg.npc_micro_pause_interval_min_secs = get_f64(
+            get("npc_micro_pause_interval_min_secs"),
+            cfg.npc_micro_pause_interval_min_secs,
+        );
+        cfg.npc_micro_pause_interval_max_secs = get_f64(
+            get("npc_micro_pause_interval_max_secs"),
+            cfg.npc_micro_pause_interval_max_secs,
+        );
         cfg.spawn_x = get_i64(get("spawn_x"), cfg.spawn_x as i64) as i32;
         cfg.spawn_y = get_i64(get("spawn_y"), cfg.spawn_y as i64) as i32;
         cfg.cassa_wait_secs = get_f64(get("cassa_wait_secs"), cfg.cassa_wait_secs);
@@ -203,8 +231,20 @@ impl BalanceConfig {
         t.set("night_secs", self.night_secs)?;
         t.set("fade_secs", self.fade_secs)?;
         t.set("npc_speed", self.npc_speed)?;
+        t.set("npc_speed_jitter", self.npc_speed_jitter)?;
         t.set("walk_anim_interval", self.walk_anim_interval)?;
         t.set("npc_fade_speed", self.npc_fade_speed)?;
+        t.set("npc_micro_pause_chance", self.npc_micro_pause_chance)?;
+        t.set("npc_micro_pause_min_secs", self.npc_micro_pause_min_secs)?;
+        t.set("npc_micro_pause_max_secs", self.npc_micro_pause_max_secs)?;
+        t.set(
+            "npc_micro_pause_interval_min_secs",
+            self.npc_micro_pause_interval_min_secs,
+        )?;
+        t.set(
+            "npc_micro_pause_interval_max_secs",
+            self.npc_micro_pause_interval_max_secs,
+        )?;
         t.set("spawn_x", self.spawn_x)?;
         t.set("spawn_y", self.spawn_y)?;
         t.set("cassa_wait_secs", self.cassa_wait_secs)?;
@@ -285,8 +325,14 @@ impl Default for BalanceConfig {
             night_secs: 276.0,
             fade_secs: 12.0,
             npc_speed: 3.0,
+            npc_speed_jitter: 0.15,
             walk_anim_interval: 0.3,
             npc_fade_speed: 2.0,
+            npc_micro_pause_chance: 0.65,
+            npc_micro_pause_min_secs: 0.25,
+            npc_micro_pause_max_secs: 0.7,
+            npc_micro_pause_interval_min_secs: 2.0,
+            npc_micro_pause_interval_max_secs: 5.0,
             spawn_x: 25,
             spawn_y: -7,
             cassa_wait_secs: 1.0,

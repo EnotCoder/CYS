@@ -827,10 +827,42 @@ pub fn apply_balance(config: &mut crate::scripts::config::BalanceConfig) {
             ("fade_secs", ModValue::Int(v)) => config.fade_secs = *v as f64,
             ("npc_speed", ModValue::Float(v)) => config.npc_speed = *v as f32,
             ("npc_speed", ModValue::Int(v)) => config.npc_speed = *v as f32,
+            ("npc_speed_jitter", ModValue::Float(v)) => config.npc_speed_jitter = *v as f32,
+            ("npc_speed_jitter", ModValue::Int(v)) => config.npc_speed_jitter = *v as f32,
             ("walk_anim_interval", ModValue::Float(v)) => config.walk_anim_interval = *v,
             ("walk_anim_interval", ModValue::Int(v)) => config.walk_anim_interval = *v as f64,
             ("npc_fade_speed", ModValue::Float(v)) => config.npc_fade_speed = *v as f32,
             ("npc_fade_speed", ModValue::Int(v)) => config.npc_fade_speed = *v as f32,
+            ("npc_micro_pause_chance", ModValue::Float(v)) => {
+                config.npc_micro_pause_chance = *v
+            }
+            ("npc_micro_pause_chance", ModValue::Int(v)) => {
+                config.npc_micro_pause_chance = *v as f64
+            }
+            ("npc_micro_pause_min_secs", ModValue::Float(v)) => {
+                config.npc_micro_pause_min_secs = *v
+            }
+            ("npc_micro_pause_min_secs", ModValue::Int(v)) => {
+                config.npc_micro_pause_min_secs = *v as f64
+            }
+            ("npc_micro_pause_max_secs", ModValue::Float(v)) => {
+                config.npc_micro_pause_max_secs = *v
+            }
+            ("npc_micro_pause_max_secs", ModValue::Int(v)) => {
+                config.npc_micro_pause_max_secs = *v as f64
+            }
+            ("npc_micro_pause_interval_min_secs", ModValue::Float(v)) => {
+                config.npc_micro_pause_interval_min_secs = *v
+            }
+            ("npc_micro_pause_interval_min_secs", ModValue::Int(v)) => {
+                config.npc_micro_pause_interval_min_secs = *v as f64
+            }
+            ("npc_micro_pause_interval_max_secs", ModValue::Float(v)) => {
+                config.npc_micro_pause_interval_max_secs = *v
+            }
+            ("npc_micro_pause_interval_max_secs", ModValue::Int(v)) => {
+                config.npc_micro_pause_interval_max_secs = *v as f64
+            }
             ("spawn_x", ModValue::Int(v)) => config.spawn_x = *v as i32,
             ("spawn_y", ModValue::Int(v)) => config.spawn_y = *v as i32,
             ("cassa_wait_secs", ModValue::Float(v)) => config.cassa_wait_secs = *v,

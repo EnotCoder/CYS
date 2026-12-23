@@ -8,12 +8,12 @@
 
 use specs::WorldExt;
 
-use crate::core::constants::{
-    TEX_BOB_IDLE, TEX_BOB_WALK_1, TEX_BOB_WALK_2, TEX_MARK_IDLE, TEX_MARK_WALK_1, TEX_MARK_WALK_2,
-};
 use crate::data::map::pathfinding::Node;
 use crate::data::map::{load_walkable_cells, shopper_spawn_point};
 use crate::ecs::components::{BusyCassas, BusySpots, FoodStorage, Money, Transform};
+use crate::npc::characters::{
+    personal_speed, NpcKind, REGULAR_NPC_KINDS,
+};
 use crate::npc::ShopperNpc;
 use crate::scripts::config::BalanceConfig;
 use crate::tests::helpers::{add_object, ecs_with_map, first_entity, set_food};
@@ -31,19 +31,39 @@ fn spawn_with_extras(
     arcade: Option<Node>,
     ice_cream: Option<Node>,
 ) -> ShopperNpc {
-    let walkable = load_walkable_cells();
-    ShopperNpc::spawn(
+    spawn_kind_with_extras(
         ecs,
-        &walkable,
+        NpcKind::Bob,
         shopper_spawn_point(),
         rack,
         cassa,
         candy,
         arcade,
         ice_cream,
-        TEX_BOB_IDLE,
-        TEX_BOB_WALK_1,
-        TEX_BOB_WALK_2,
+    )
+}
+
+fn spawn_kind_with_extras(
+    ecs: &mut EcsAdapter,
+    kind: NpcKind,
+    spawn_pos: Node,
+    rack: Node,
+    cassa: Node,
+    candy: Option<Node>,
+    arcade: Option<Node>,
+    ice_cream: Option<Node>,
+) -> ShopperNpc {
+    let walkable = load_walkable_cells();
+    ShopperNpc::spawn(
+        ecs,
+        &walkable,
+        spawn_pos,
+        rack,
+        cassa,
+        candy,
+        arcade,
+        ice_cream,
+        kind,
     )
     .expect("нет пути от входа до стеллажа")
 }
@@ -94,9 +114,7 @@ fn mark_textures_are_recognized_as_a_separate_shopper() {
         None,
         None,
         None,
-        TEX_MARK_IDLE,
-        TEX_MARK_WALK_1,
-        TEX_MARK_WALK_2,
+        NpcKind::Mark,
     )
     .expect("нет пути от входа до стеллажа");
 
@@ -212,7 +230,7 @@ fn reroute_to_cassa_moves_the_busy_marker_and_state() {
 fn walk_toward_never_moves_faster_than_speed_per_frame() {
     let mut ecs = ecs_with_map();
     let mut npc = spawn(&mut ecs, Node::new(0, -3), Node::new(2, -3), None);
-    let speed = ecs.world.read_resource::<BalanceConfig>().npc_speed;
+    let speed = npc.personal_speed();
 
     for dt in [0.001, 0.01, 0.05] {
         let before = npc.pos();
@@ -554,4 +572,195 @@ fn missing_candy_can_lead_to_the_arcade() {
         .read_resource::<BusySpots>()
         .0
         .contains(&(arcade_target.x, arcade_target.y)));
+}
+
+
+#[test]
+fn regular_kind_pool_has_six_characters_and_never_mark_or_peter() {
+    let mut seen = std::collections::HashSet::new();
+    for seed in 0..512 {
+        let kind = NpcKind::random_regular(seed);
+        assert!(!kind.is_mark(), "Марк не должен попадать в обычный пул");
+        assert_ne!(kind.id(), "peter", "Питер не входит в пул покупателей");
+        seen.insert(kind.id());
+    }
+    for kind in REGULAR_NPC_KINDS {
+        assert!(seen.contains(kind.id()), "тип {} так и не выбрался", kind.id());
+        assert_eq!(NpcKind::from_id(kind.id()), Some(kind));
+    }
+    assert_eq!(REGULAR_NPC_KINDS.len(), 6);
+    assert!(seen.contains("alice") && seen.contains("kate") && seen.contains("pavel"));
+    assert_eq!(NpcKind::from_id("peter"), None);
+}
+
+#[test]
+fn personal_speed_uses_kind_multiplier_and_deterministic_jitter() {
+    let mut cfg = BalanceConfig::default();
+    cfg.npc_speed = 3.0;
+    cfg.npc_speed_jitter = 0.0;
+    for kind in REGULAR_NPC_KINDS {
+        let speed = personal_speed(kind, &cfg, 7);
+        let expected = 3.0 * kind.speed_multiplier();
+        assert!(
+            (speed - expected).abs() < 1e-5,
+            "{}: {speed} != {expected}",
+            kind.id()
+        );
+    }
+    assert!(
+        NpcKind::Pavel.speed_multiplier() < NpcKind::Kate.speed_multiplier(),
+        "характеры должны ходить с разной скоростью"
+    );
+
+    cfg.npc_speed_jitter = 0.15;
+    let mut distinct = std::collections::HashSet::new();
+    for seed in 0..128 {
+        let a = personal_speed(NpcKind::Alice, &cfg, seed);
+        let b = personal_speed(NpcKind::Alice, &cfg, seed);
+        assert_eq!(a.to_bits(), b.to_bits(), "разброс должен быть стабилен");
+        let base = 3.0 * NpcKind::Alice.speed_multiplier();
+        assert!(a >= base * 0.85 - 1e-4 && a <= base * 1.15 + 1e-4);
+        distinct.insert(a.to_bits());
+    }
+    assert!(distinct.len() > 32, "seed должен менять личную скорость");
+}
+
+#[test]
+fn spawned_shopper_keeps_personal_speed_after_config_changes() {
+    let mut ecs = ecs_with_map();
+    configure(&mut ecs, |cfg| {
+        cfg.npc_speed = 3.0;
+        cfg.npc_speed_jitter = 0.0;
+        cfg.npc_micro_pause_chance = 0.0;
+        cfg.npc_micro_pause_max_secs = 0.0;
+    });
+    let mut npc = spawn_kind_with_extras(
+        &mut ecs,
+        NpcKind::Kate,
+        shopper_spawn_point(),
+        Node::new(0, -3),
+        Node::new(2, -3),
+        None,
+        None,
+        None,
+    );
+    let personal = npc.personal_speed();
+    assert!((personal - 3.0 * NpcKind::Kate.speed_multiplier()).abs() < 1e-5);
+
+    configure(&mut ecs, |cfg| cfg.npc_speed = 30.0);
+    let before = npc.pos();
+    npc.walk_toward(&mut ecs, 0.05);
+    let moved = dist(before, npc.pos());
+    assert!(moved > 0.0, "покупатель должен двигаться");
+    assert!(
+        moved <= personal * 0.05 + 1e-4,
+        "движение использует личную, а не изменённую скорость: {moved}"
+    );
+}
+
+#[test]
+fn micro_pause_holds_shopper_then_resumes_walking() {
+    let mut ecs = ecs_with_map();
+    configure(&mut ecs, |cfg| {
+        cfg.npc_speed = 3.0;
+        cfg.npc_speed_jitter = 0.0;
+        cfg.npc_micro_pause_chance = 1.0;
+        cfg.npc_micro_pause_min_secs = 0.5;
+        cfg.npc_micro_pause_max_secs = 0.5;
+        cfg.npc_micro_pause_interval_min_secs = 0.4;
+        cfg.npc_micro_pause_interval_max_secs = 0.4;
+    });
+    let mut npc = spawn(&mut ecs, Node::new(0, -3), Node::new(2, -3), None);
+
+    let before = npc.pos();
+    npc.walk_toward(&mut ecs, 0.5);
+    assert_eq!(npc.pos(), before, "на старте паузы покупатель стоит на месте");
+
+    let mut paused_ticks = 0;
+    for _ in 0..10 {
+        let prev = npc.pos();
+        npc.walk_toward(&mut ecs, 0.1);
+        if npc.pos() == prev {
+            paused_ticks += 1;
+        } else {
+            break;
+        }
+    }
+    assert!(
+        paused_ticks >= 4,
+        "микропауза должна удерживать покупателя несколько тиков, а не {paused_ticks}"
+    );
+
+    let prev = npc.pos();
+    for _ in 0..3 {
+        npc.walk_toward(&mut ecs, 0.1);
+    }
+    assert!(
+        dist(prev, npc.pos()) > 0.01,
+        "после микропаузы покупатель обязан продолжить путь"
+    );
+}
+
+#[test]
+fn micro_pause_can_be_disabled_by_config() {
+    let mut ecs = ecs_with_map();
+    configure(&mut ecs, |cfg| {
+        cfg.npc_speed = 3.0;
+        cfg.npc_speed_jitter = 0.0;
+        cfg.npc_micro_pause_chance = 0.0;
+        cfg.npc_micro_pause_interval_min_secs = 0.0;
+        cfg.npc_micro_pause_interval_max_secs = 0.0;
+    });
+    let mut npc = spawn(&mut ecs, Node::new(0, -3), Node::new(2, -3), None);
+    let before = npc.pos();
+    npc.walk_toward(&mut ecs, 0.1);
+    assert!(
+        dist(before, npc.pos()) > 0.2,
+        "при chance=0 микропаузы не должно быть"
+    );
+}
+
+#[test]
+fn thoughts_are_stable_by_kind_seed_and_state_and_are_localized() {
+    use crate::npc::characters::NpcKind;
+    use std::collections::HashSet;
+
+    let mut icons = HashSet::new();
+    let all_kinds = [
+        NpcKind::Bob,
+        NpcKind::Player,
+        NpcKind::Sasha,
+        NpcKind::Alice,
+        NpcKind::Kate,
+        NpcKind::Pavel,
+        NpcKind::Mark,
+    ];
+    for kind in all_kinds {
+        for state in 1..=11 {
+            for seed in 0..8 {
+                let going = state == 11;
+                let a = kind.thought(seed, state, going);
+                let b = kind.thought(seed, state, going);
+                assert_eq!(a, b, "мысль должна быть детерминированной");
+                assert_ne!(crate::i18n::tr(a.text_key), "???", "{}", a.text_key);
+                assert!(a.icon.starts_with("assets/tex/ui/think_npc/"));
+                icons.insert(a.icon);
+            }
+        }
+        let rack = kind.thought(1, 1, false);
+        let cassa = kind.thought(2, 2, false);
+        let candy = kind.thought(3, 5, false);
+        let exit = kind.thought(4, 6, false);
+        let rival = kind.thought(5, 11, true);
+        assert_eq!(rack.icon, crate::core::constants::TEX_THINK_RACK);
+        assert_eq!(cassa.icon, crate::core::constants::TEX_THINK_CASSA);
+        assert_eq!(candy.icon, crate::core::constants::TEX_THINK_CANDY);
+        assert_eq!(exit.icon, crate::core::constants::TEX_THINK_SAD);
+        assert_eq!(rival.icon, crate::core::constants::TEX_THINK_PETER_SHOP);
+        assert_eq!(rival.text_key, "think_going_rival");
+    }
+    assert_eq!(icons.len(), 5, "должны использоваться все 5 иконок мыслей");
+    let alice = NpcKind::Alice.thought(5, 1, false);
+    let pavel = NpcKind::Pavel.thought(5, 1, false);
+    assert_ne!(alice.text_key, pavel.text_key, "у типов разные характеры");
 }

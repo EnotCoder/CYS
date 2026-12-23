@@ -15,7 +15,7 @@ use crate::ecs::components::{
 use crate::ui::system::{is_clicked, is_inside, ndc_to_ui};
 use crate::input::platform::InputSource;
 use crate::scenes::game::day_night::DayNightCycle;
-use crate::scenes::game::hud::GameHud;
+use crate::scenes::game::hud::{GameHud, ThoughtBubble};
 use crate::scenes::game::shoppers::ShopperManager;
 use crate::scenes::scene_trait::{Scene, SceneAction};
 use crate::ui::inventory::Inventory;
@@ -737,7 +737,7 @@ impl Scene for GameScene {
         crate::save::apply_language_from_settings(&saved);
         self.settings.apply_saved(&saved);
         self.pending_vsync = if saved.vsync { None } else { Some(false) };
-        self.hud.reset();
+        self.hud.reset(ecs);
         self.shoppers.clear();
         self.background_shop.reset();
         self.day_night.reset();
@@ -822,6 +822,18 @@ impl Scene for GameScene {
         self.inventory.set_bottom_offset(self.bottom_dy);
         self.hud.set_top_offset(self.top_dy);
         self.apply_ui_layout(ecs);
+
+        // Пауза: пока открыты настройки, мир замирает — день/ночь, погода,
+        // регенерация еды, покупатели и анимации не двигаются (как в обычном
+        // мобильном меню паузы).
+        let paused = self.settings.open || self.mods.open;
+        let ui_block = self.inventory.open
+            || self.inventory.mode
+            || self.shop.open
+            || self.weather.open
+            || self.settings.open
+            || self.mods.open
+            || self.peter_deal.is_some();
 
         // Сохранённая настройка VSync применяется сразу при входе в игру
         if let Some(vsync) = self.pending_vsync.take() {
@@ -1353,13 +1365,6 @@ impl Scene for GameScene {
             let icons_slot_cursor = self.icons_slot_cursor.unwrap();
 
             // Основной игровой ввод: курсор, размещение/удаление/взаимодействие
-            let ui_block = self.inventory.open
-                || self.inventory.mode
-                || self.shop.open
-                || self.weather.open
-                || self.settings.open
-                || self.mods.open
-                || self.peter_deal.is_some();
             let result = crate::input::do_input(
                 input,
                 ecs,
@@ -1518,11 +1523,6 @@ impl Scene for GameScene {
             }
         }
 
-        // Пауза: пока открыты настройки, мир замирает — день/ночь, погода,
-        // регенерация еды, покупатели и анимации не двигаются (как в обычном
-        // мобильном меню паузы).
-        let paused = self.settings.open || self.mods.open;
-
         // Команда консоли "set time": переводим часы на запрошенное время.
         if let Some((hours, minutes)) = ecs
             .world
@@ -1609,29 +1609,65 @@ impl Scene for GameScene {
             // кто-то подошёл, и закрывается, когда ушёл.
             crate::data::door::tick_door(ecs, dt);
         }
-        // Определяем объект под курсором для подсказки о запасах еды
+        // Покупатель под курсором (по мировым координатам мыши, ближайший живой).
+        let npc_hover = if !paused && !ui_block {
+            input.cursor().and_then(|(mx, my)| {
+                let (wx, wy) = crate::core::util::ndc_to_world(
+                    mx,
+                    my,
+                    window_size,
+                    self.map_size,
+                    self.camera_offset_x,
+                    self.camera_offset_y,
+                );
+                self.shoppers.hit_test(wx, wy)
+            })
+        } else {
+            None
+        };
+        let npc_thought = npc_hover.map(|hover| {
+            let thought = hover.thought();
+            ThoughtBubble {
+                label: crate::i18n::tr(thought.text_key).to_string(),
+                icon: thought.icon,
+                world_pos: hover.pos,
+                map_size: self.map_size,
+                ui_scale: self.ui_scale,
+                camera: (self.camera_offset_x, self.camera_offset_y),
+                window_size,
+            }
+        });
+        self.hud
+            .update_npc_thought(ecs, text_renderer, device, queue, npc_thought);
+
+        // Определяем объект под курсором для подсказки о запасах еды.
+        // Мысль покупателя приоритетнее подсказки объекта.
         let cursor_pos = self.cursor_entity.map(|e| ecs.get_transform_position(e));
-        let hovered_object = cursor_pos.and_then(|(cx, cy)| {
-            let gx = cx as i32;
-            let gy = cy as i32;
-            if let Some(gid) = ecs.find_group_at_position(gx, gy) {
-                let groups = ecs.world.read_resource::<crate::GroupInfoResource>();
-                if let Some(info) = groups.groups.get(&gid) {
-                    if let Some(first) = info.entities.first() {
-                        let foods = ecs.world.read_storage::<FoodStorage>();
-                        let tags = ecs.world.read_storage::<ObjectTag>();
-                        if let Some(f) = foods.get(*first) {
-                            let name = tags
-                                .get(*first)
-                                .map(|t| t.name.clone())
-                                .unwrap_or("Object".to_string());
-                            return Some((f.food_count, f.max_food, name));
+        let hovered_object = if npc_hover.is_some() {
+            None
+        } else {
+            cursor_pos.and_then(|(cx, cy)| {
+                let gx = cx as i32;
+                let gy = cy as i32;
+                if let Some(gid) = ecs.find_group_at_position(gx, gy) {
+                    let groups = ecs.world.read_resource::<crate::GroupInfoResource>();
+                    if let Some(info) = groups.groups.get(&gid) {
+                        if let Some(first) = info.entities.first() {
+                            let foods = ecs.world.read_storage::<FoodStorage>();
+                            let tags = ecs.world.read_storage::<ObjectTag>();
+                            if let Some(f) = foods.get(*first) {
+                                let name = tags
+                                    .get(*first)
+                                    .map(|t| t.name.clone())
+                                    .unwrap_or("Object".to_string());
+                                return Some((f.food_count, f.max_food, name));
+                            }
                         }
                     }
                 }
-            }
-            None
-        });
+                None
+            })
+        };
         self.hud
             .update_hover(ecs, text_renderer, device, queue, hovered_object);
 

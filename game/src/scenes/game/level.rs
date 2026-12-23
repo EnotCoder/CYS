@@ -237,7 +237,7 @@ impl GameScene {
             self.map_size = 0.8;
         }
 
-        self.hud.reset();
+        self.hud.reset(ecs);
         self.rebuild_ui(ecs, text_renderer, device, queue);
 
         // Возвращение из подвала: магазин был очищен вместе с миром, поэтому

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 EnotCoder
 
 use crate::core::constants::*;
-use crate::ui::text_renderer::TextRenderer;
+use crate::ui::text_renderer::{TextHandle, TextRenderer};
 use crate::EcsAdapter;
 
 // ========================================================================
@@ -12,6 +12,17 @@ use crate::EcsAdapter;
 //  объектом, запасы еды, деньги, часы, тултип предмета в инвентаре и
 //  инфо-панель. Тексты пересоздаются через set_text только когда их
 //  содержимое реально изменилось — так кэш спрайтов не засоряется.
+
+/// Запрос на показ облачка мысли над покупателем под курсором.
+pub struct ThoughtBubble {
+    pub label: String,
+    pub icon: &'static str,
+    pub world_pos: (f32, f32),
+    pub map_size: f32,
+    pub ui_scale: f32,
+    pub camera: (f32, f32),
+    pub window_size: (f32, f32),
+}
 
 pub struct GameHud {
     loading_text: Option<specs::Entity>,
@@ -48,6 +59,15 @@ pub struct GameHud {
     hover_target: f32,
     tooltip_alpha: f32,
     tooltip_target: f32,
+    // Облачко мысли над наведённым покупателем: подложка, иконка и текст
+    thought_bg: Option<specs::Entity>,
+    thought_bg_key: Option<u64>,
+    thought_icon: Option<specs::Entity>,
+    thought_icon_key: Option<u64>,
+    thought_text: Option<specs::Entity>,
+    thought_text_key: Option<u64>,
+    thought_alpha: f32,
+    thought_target: f32,
 }
 
 // Пульс счётчиков денег/еды и фейд подсказок используют общие константы
@@ -83,12 +103,23 @@ impl GameHud {
             hover_target: 0.0,
             tooltip_alpha: 0.0,
             tooltip_target: 0.0,
+            thought_bg: None,
+            thought_bg_key: None,
+            thought_icon: None,
+            thought_icon_key: None,
+            thought_text: None,
+            thought_text_key: None,
+            thought_alpha: 0.0,
+            thought_target: 0.0,
         }
     }
 
     /// Сбрасывает все ссылки на сущности/кэш (вызывается при загрузке уровня).
     /// Сами сущности очищаются миром, здесь мы только забываем ссылки.
-    pub fn reset(&mut self) {
+    pub fn reset(&mut self, ecs: &mut EcsAdapter) {
+        self.clear_thought(ecs);
+        self.thought_alpha = 0.0;
+        self.thought_target = 0.0;
         self.loading_text = None;
         self.loading_key = None;
         self.object_hover_text = None;
@@ -502,10 +533,186 @@ impl GameHud {
         }
     }
 
+    fn ui_sized_key(texture_path: &str, width: f32, height: f32) -> u64 {
+        let unique = format!("{}@{:.2}x{:.2}", texture_path, width, height);
+        crate::core::util::sprite_cache_key("ui", &unique, [0, 0], [1, 1], 1.0)
+    }
+
+    fn clear_thought(&mut self, ecs: &mut EcsAdapter) {
+        if let Some(entity) = self.thought_bg.take() {
+            ecs.delete_entity(entity);
+        }
+        if let Some(key) = self.thought_bg_key.take() {
+            ecs.sprite_cache.remove(&key);
+        }
+        if let Some(entity) = self.thought_icon.take() {
+            ecs.delete_entity(entity);
+        }
+        if let Some(key) = self.thought_icon_key.take() {
+            ecs.sprite_cache.remove(&key);
+        }
+        if let Some(entity) = self.thought_text.take() {
+            ecs.delete_entity(entity);
+        }
+        if let Some(key) = self.thought_text_key.take() {
+            ecs.sprite_cache.remove(&key);
+        }
+    }
+
+    /// Показывает/скрывает облачко мысли над наведённым покупателем.
+    /// Появление и исчезновение плавные (альфа в tick_thought).
+    pub fn update_npc_thought(
+        &mut self,
+        ecs: &mut EcsAdapter,
+        text_renderer: &mut TextRenderer,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        bubble: Option<ThoughtBubble>,
+    ) {
+        let Some(b) = bubble else {
+            self.thought_target = 0.0;
+            return;
+        };
+
+        let (ux, uy) = crate::core::util::world_to_ui(
+            b.world_pos.0,
+            b.world_pos.1 + NPC_HIT_HALF,
+            b.map_size,
+            b.ui_scale,
+            b.camera.0,
+            b.camera.1,
+        );
+        let aspect = if b.window_size.1 > 0.0 {
+            b.window_size.0 / b.window_size.1
+        } else {
+            1.0
+        };
+        let half_h = 1.0 / (SHADER_SCALE * b.ui_scale.max(0.01));
+        let half_w = aspect * half_h;
+
+        let font_size = 30.0;
+        let max_text_w = 4.4;
+        let (text_w, text_h) =
+            text_renderer.text_world_size(&b.label, font_size, max_text_w, 1.0, WHITE);
+        let icon_size = 1.25;
+        let gap = 0.12;
+        let total_w = icon_size * 0.95 + gap + text_w;
+        let margin = 0.12;
+
+        let mut center_x = ux;
+        let min_x = -half_w + total_w * 0.5 + margin;
+        let max_x = half_w - total_w * 0.5 - margin;
+        if min_x <= max_x {
+            center_x = center_x.clamp(min_x, max_x);
+        }
+        let center_y = (uy + 0.85).clamp(-half_h + 0.95, half_h - 0.95);
+
+        let icon_x = center_x - total_w * 0.5 + icon_size * 0.475;
+        let text_x = center_x + total_w * 0.5 - text_w * 0.5;
+        let bg_w = text_w + 0.26;
+        let bg_h = (text_h + 0.16).max(0.5);
+
+        let bg_key = Self::ui_sized_key("assets/tex/dev_tools/black.png", bg_w, bg_h);
+        if self.thought_bg_key != Some(bg_key) {
+            if let Some(old) = self.thought_bg.take() {
+                ecs.delete_entity(old);
+            }
+            if let Some(old_key) = self.thought_bg_key.take() {
+                ecs.sprite_cache.remove(&old_key);
+            }
+            let entity = ecs.add_ui_sized(
+                text_x,
+                center_y,
+                bg_w,
+                bg_h,
+                "assets/tex/dev_tools/black.png",
+                device,
+                queue,
+            );
+            ecs.update_transform_z(entity, Z_UI_THOUGHT_BG);
+            ecs.update_sprite_alpha(entity, self.thought_alpha * 0.72);
+            self.thought_bg = Some(entity);
+            self.thought_bg_key = Some(bg_key);
+        } else if let Some(entity) = self.thought_bg {
+            ecs.update_transform_position(entity, text_x, center_y);
+        }
+
+        let icon_key = Self::ui_sized_key(b.icon, icon_size, icon_size);
+        if self.thought_icon_key != Some(icon_key) {
+            if let Some(old) = self.thought_icon.take() {
+                ecs.delete_entity(old);
+            }
+            if let Some(old_key) = self.thought_icon_key.take() {
+                ecs.sprite_cache.remove(&old_key);
+            }
+            let entity = ecs.add_ui_sized(
+                icon_x,
+                center_y,
+                icon_size,
+                icon_size,
+                b.icon,
+                device,
+                queue,
+            );
+            ecs.update_transform_z(entity, Z_UI_THOUGHT_ICON);
+            ecs.update_sprite_alpha(entity, self.thought_alpha);
+            self.thought_icon = Some(entity);
+            self.thought_icon_key = Some(icon_key);
+        } else if let Some(entity) = self.thought_icon {
+            ecs.update_transform_position(entity, icon_x, center_y);
+        }
+
+        let handle = text_renderer.set_text_fit_z(
+            ecs,
+            device,
+            queue,
+            TextHandle::new(self.thought_text, self.thought_text_key),
+            &b.label,
+            font_size,
+            text_x,
+            center_y,
+            bg_w,
+            bg_h,
+            1.0,
+            WHITE,
+            Z_UI_THOUGHT_TEXT,
+        );
+        if let Some(entity) = handle.entity {
+            ecs.update_sprite_alpha(entity, self.thought_alpha);
+        }
+        self.thought_text = handle.entity;
+        self.thought_text_key = handle.key;
+        self.thought_target = 1.0;
+    }
+
+    /// Плавное появление/скрытие облачка мысли.
+    fn tick_thought(&mut self, ecs: &mut EcsAdapter, dt: f64) {
+        let step = UI_FADE_SPEED * dt as f32;
+        if self.thought_target > self.thought_alpha {
+            self.thought_alpha = (self.thought_alpha + step).min(self.thought_target);
+        } else if self.thought_alpha > self.thought_target {
+            self.thought_alpha = (self.thought_alpha - step * 0.7).max(self.thought_target);
+        }
+        if let Some(entity) = self.thought_bg {
+            ecs.update_sprite_alpha(entity, self.thought_alpha * 0.72);
+        }
+        if let Some(entity) = self.thought_icon {
+            ecs.update_sprite_alpha(entity, self.thought_alpha);
+        }
+        if let Some(entity) = self.thought_text {
+            ecs.update_sprite_alpha(entity, self.thought_alpha);
+        }
+        if self.thought_target == 0.0 && self.thought_alpha <= 0.01 {
+            self.thought_alpha = 0.0;
+            self.clear_thought(ecs);
+        }
+    }
+
     /// Ежекадровый тик анимаций HUD: пульсы счётчиков и фейды подсказок.
     pub fn tick(&mut self, ecs: &mut EcsAdapter, dt: f64) {
         self.tick_stats_pulse(ecs, dt);
         self.tick_hover(ecs, dt);
         self.tick_tooltip(ecs, dt);
+        self.tick_thought(ecs, dt);
     }
 }

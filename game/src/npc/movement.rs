@@ -9,8 +9,10 @@
 //  и финальный шаг к выходу без навигации.
 // ========================================================================
 
+use super::characters::{roll_pause_duration, roll_pause_interval};
 use super::ShopperNpc;
 use crate::core::constants::*;
+use crate::core::util::rand01;
 use crate::data::map::pathfinding::{find_path, Node};
 use crate::scripts::config::BalanceConfig;
 use crate::EcsAdapter;
@@ -64,19 +66,53 @@ impl ShopperNpc {
         }
     }
 
+    /// Тикает таймер микропаузы. Возвращает true, пока покупатель стоит
+    /// (короткая остановка в пути). Общий для Lua-примитивов и Rust-фолбэка.
+    pub(crate) fn tick_micro_pause(&mut self, cfg: &BalanceConfig, dt: f64) -> bool {
+        if self.pause_left > 0.0 {
+            self.pause_left = (self.pause_left - dt).max(0.0);
+            return self.pause_left > 0.0;
+        }
+        self.pause_timer -= dt;
+        if self.pause_timer > 0.0 {
+            return false;
+        }
+        let chance = cfg.npc_micro_pause_chance.clamp(0.0, 1.0) as f32;
+        if chance > 0.0
+            && cfg.npc_micro_pause_max_secs > 0.0
+            && rand01(&mut self.pause_rng) < chance
+        {
+            self.pause_left = roll_pause_duration(cfg, &mut self.pause_rng);
+            self.pause_timer = roll_pause_interval(cfg, &mut self.pause_rng);
+            return self.pause_left > 0.0;
+        }
+        self.pause_timer = roll_pause_interval(cfg, &mut self.pause_rng);
+        false
+    }
+
     pub(crate) fn walk_toward(&mut self, ecs: &mut EcsAdapter, dt: f64) {
         if self.path_index >= self.path.len() {
             return;
         }
-        let (anim_interval, speed) = {
+        let (anim_interval, paused) = {
             let cfg = ecs.world.read_resource::<BalanceConfig>();
-            (
-                self.fps_override
-                    .map(|fps| 1.0 / fps as f64)
-                    .unwrap_or(cfg.walk_anim_interval),
-                cfg.npc_speed,
-            )
+            let anim_interval = self.fps_override.map(|fps| 1.0 / fps.max(0.01) as f64).unwrap_or_else(|| {
+                // Быстрее идёт — чаще перебирает кадрами; медленнее — реже.
+                let ratio = if self.speed > 0.01 {
+                    (cfg.npc_speed / self.speed).clamp(0.5, 2.0) as f64
+                } else {
+                    1.0
+                };
+                cfg.walk_anim_interval * ratio
+            });
+            let paused = self.tick_micro_pause(&cfg, dt);
+            (anim_interval, paused)
         };
+        if paused {
+            self.set_idle(ecs);
+            return;
+        }
+        let speed = self.speed;
         self.walk_timer += dt;
         if self.walk_timer > anim_interval {
             self.walk_timer = 0.0;
@@ -121,8 +157,16 @@ impl ShopperNpc {
         let Some((ex, ey)) = self.exit_target else {
             return true;
         };
+        let paused = {
+            let cfg = ecs.world.read_resource::<BalanceConfig>();
+            self.tick_micro_pause(&cfg, dt)
+        };
+        if paused {
+            self.set_idle(ecs);
+            return false;
+        }
         let (cx, cy) = self.pos;
-        let step = ecs.world.read_resource::<BalanceConfig>().npc_speed * dt as f32;
+        let step = self.speed * dt as f32;
         let dx = ex - cx;
         let dy = ey - cy;
         let dist = (dx * dx + dy * dy).sqrt();

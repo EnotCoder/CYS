@@ -15,9 +15,11 @@ use crate::EcsAdapter;
 use specs::WorldExt;
 use std::collections::HashSet;
 
+pub mod characters;
 mod interactions;
 mod movement;
 
+use characters::{activity_seed, personal_speed, roll_pause_interval, NpcKind};
 use movement::spawn_path_node;
 
 enum ShopperState {
@@ -56,10 +58,15 @@ pub struct ShopperNpc {
     walk_frame: i32,
     tex_idle: Vec<String>,
     tex_walk: Vec<String>,
-    npc_id: String,
+    kind: NpcKind,
+    seed: u32,
+    speed: f32,
     fps_override: Option<f32>,
     idle_frame: usize,
     idle_timer: f64,
+    pause_timer: f64,
+    pause_left: f64,
+    pause_rng: u64,
     alpha: f32,
     despawning: bool,
     /// Уходит к конкуренту (синему магазину) и пропадает перед дверью.
@@ -72,22 +79,26 @@ impl ShopperNpc {
         walkable: &HashSet<Node>,
         spawn_pos: Node,
         rival_pos: Node,
-        tex_idle: &'static str,
-        tex_walk_1: &'static str,
-        tex_walk_2: &'static str,
+        kind: NpcKind,
     ) -> Option<Self> {
         let path = find_path(walkable, spawn_pos, rival_pos)?;
-        let npc_id = if tex_idle.contains("mark") {
-            "mark"
-        } else if tex_idle.contains("bob") {
-            "bob"
-        } else if tex_idle.contains("player") {
-            "player"
-        } else {
-            "sasha"
+        let (base_idle, base_walk_1, base_walk_2) = kind.textures();
+        let (idle, walk, fps_override) = crate::core::texture_pack::npc_textures(
+            kind.id(),
+            base_idle,
+            base_walk_1,
+            base_walk_2,
+        );
+        let seed = activity_seed() ^ 0x51ED_270B;
+        let (speed, pause_timer, pause_rng) = {
+            let cfg = ecs
+                .world
+                .read_resource::<crate::scripts::config::BalanceConfig>();
+            let speed = personal_speed(kind, &cfg, seed);
+            let mut rng = (seed as u64) ^ 0x9E37_79B9_7F4A_7C15;
+            let pause_timer = roll_pause_interval(&cfg, &mut rng);
+            (speed, pause_timer, rng)
         };
-        let (idle, walk, fps_override) =
-            crate::core::texture_pack::npc_textures(npc_id, tex_idle, tex_walk_1, tex_walk_2);
         let (sx, sy) = spawn_pos.to_world();
         let sy = sy + 0.5;
         let entity = crate::ecs::factory::create_sprite(
@@ -131,10 +142,15 @@ impl ShopperNpc {
             walk_frame: 0,
             tex_idle: idle,
             tex_walk: walk,
-            npc_id: npc_id.to_string(),
+            kind,
+            seed,
+            speed,
             fps_override,
             idle_frame: 0,
             idle_timer: 0.0,
+            pause_timer,
+            pause_left: 0.0,
+            pause_rng,
             alpha: 0.0,
             despawning: false,
             going_to_rival: true,
@@ -150,22 +166,26 @@ impl ShopperNpc {
         candy_pos: Option<Node>,
         arcade_pos: Option<Node>,
         street_ice_cream_pos: Option<Node>,
-        tex_idle: &'static str,
-        tex_walk_1: &'static str,
-        tex_walk_2: &'static str,
+        kind: NpcKind,
     ) -> Option<Self> {
         let path = find_path(walkable, spawn_pos, rack_pos)?;
-        let npc_id = if tex_idle.contains("mark") {
-            "mark"
-        } else if tex_idle.contains("bob") {
-            "bob"
-        } else if tex_idle.contains("player") {
-            "player"
-        } else {
-            "sasha"
+        let (base_idle, base_walk_1, base_walk_2) = kind.textures();
+        let (idle, walk, fps_override) = crate::core::texture_pack::npc_textures(
+            kind.id(),
+            base_idle,
+            base_walk_1,
+            base_walk_2,
+        );
+        let seed = activity_seed() ^ 0x2545_F491;
+        let (speed, pause_timer, pause_rng) = {
+            let cfg = ecs
+                .world
+                .read_resource::<crate::scripts::config::BalanceConfig>();
+            let speed = personal_speed(kind, &cfg, seed);
+            let mut rng = (seed as u64) ^ 0x9E37_79B9_7F4A_7C15;
+            let pause_timer = roll_pause_interval(&cfg, &mut rng);
+            (speed, pause_timer, rng)
         };
-        let (idle, walk, fps_override) =
-            crate::core::texture_pack::npc_textures(npc_id, tex_idle, tex_walk_1, tex_walk_2);
         let (sx, sy) = spawn_pos.to_world();
         let sy = sy + 0.5;
         let entity = crate::ecs::factory::create_sprite(
@@ -210,10 +230,15 @@ impl ShopperNpc {
             walk_frame: 0,
             tex_idle: idle,
             tex_walk: walk,
-            npc_id: npc_id.to_string(),
+            kind,
+            seed,
+            speed,
             fps_override,
             idle_frame: 0,
             idle_timer: 0.0,
+            pause_timer,
+            pause_left: 0.0,
+            pause_rng,
             alpha: 0.0,
             despawning: false,
             going_to_rival: false,
@@ -225,7 +250,27 @@ impl ShopperNpc {
     }
 
     pub fn is_mark(&self) -> bool {
-        self.npc_id == "mark"
+        self.kind.is_mark()
+    }
+
+    pub fn kind(&self) -> NpcKind {
+        self.kind
+    }
+
+    pub fn seed(&self) -> u32 {
+        self.seed
+    }
+
+    pub fn personal_speed(&self) -> f32 {
+        self.speed
+    }
+
+    pub fn alpha(&self) -> f32 {
+        self.alpha
+    }
+
+    pub fn is_despawning(&self) -> bool {
+        self.despawning
     }
 
     pub fn has_taken_food(&self) -> bool {
@@ -272,14 +317,9 @@ impl ShopperNpc {
 
     /// При смене пака перерисовываем внешний вид уже живущего покупателя.
     pub(crate) fn refresh_pack(&mut self, ecs: &mut EcsAdapter) {
-        let (base_idle, base_walk_1, base_walk_2) = match self.npc_id.as_str() {
-            "mark" => (TEX_MARK_IDLE, TEX_MARK_WALK_1, TEX_MARK_WALK_2),
-            "bob" => (TEX_BOB_IDLE, TEX_BOB_WALK_1, TEX_BOB_WALK_2),
-            "player" => (TEX_PLAYER_IDLE, TEX_PLAYER_WALK_1, TEX_PLAYER_WALK_2),
-            _ => (TEX_SASHA_IDLE, TEX_SASHA_WALK_1, TEX_SASHA_WALK_2),
-        };
+        let (base_idle, base_walk_1, base_walk_2) = self.kind.textures();
         let (idle, walk, fps) = crate::core::texture_pack::npc_textures(
-            &self.npc_id,
+            self.kind.id(),
             base_idle,
             base_walk_1,
             base_walk_2,
@@ -414,23 +454,10 @@ impl ShopperNpc {
         // Покупатель-конкурент: просто идёт к синему магазину и исчезает.
         if self.going_to_rival {
             if self.path_index >= self.path.len() {
-                if let Some((ex, ey)) = self.exit_target {
-                    let (cx, cy) = self.pos;
-                    let step = ecs
-                        .world
-                        .read_resource::<crate::scripts::config::BalanceConfig>()
-                        .npc_speed
-                        * dt as f32;
-                    let dx = ex - cx;
-                    let dy = ey - cy;
-                    let dist = (dx * dx + dy * dy).sqrt();
-                    if dist <= step || dist < EPSILON {
+                if self.exit_target.is_some() {
+                    if self.walk_to_exit(ecs, dt) {
                         self.despawning = true;
-                        return false;
                     }
-                    self.pos = (cx + dx / dist * step, cy + dy / dist * step);
-                    let (nx, ny) = self.pos;
-                    ecs.update_transform_position(self.entity, nx, ny);
                     return false;
                 }
                 self.despawning = true;
@@ -463,13 +490,6 @@ impl ShopperNpc {
         (rand01(&mut state) as f64) < chance
     }
 
-    fn activity_seed() -> u32 {
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .subsec_nanos()
-    }
-
     /// Направляет покупателя после оплаты: к конфетам, аркаде, лавке
     /// мороженого или сразу к выходу. Один дополнительный визит за раз.
     fn choose_extra(
@@ -498,7 +518,7 @@ impl ShopperNpc {
                 cfg.street_ice_cream_chance,
             )
         };
-        let seed = Self::activity_seed();
+        let seed = activity_seed();
 
         let want_candy = include_candy
             && self.candy_pos.is_some()
@@ -783,23 +803,10 @@ impl ShopperNpc {
 
             ShopperState::GoingToRival => {
                 if self.path_index >= self.path.len() {
-                    if let Some((ex, ey)) = self.exit_target {
-                        let (cx, cy) = self.pos;
-                        let step = ecs
-                            .world
-                            .read_resource::<crate::scripts::config::BalanceConfig>()
-                            .npc_speed
-                            * dt as f32;
-                        let dx = ex - cx;
-                        let dy = ey - cy;
-                        let dist = (dx * dx + dy * dy).sqrt();
-                        if dist <= step || dist < EPSILON {
+                    if self.exit_target.is_some() {
+                        if self.walk_to_exit(ecs, dt) {
                             self.despawning = true;
-                            return false;
                         }
-                        self.pos = (cx + dx / dist * step, cy + dy / dist * step);
-                        let (nx, ny) = self.pos;
-                        ecs.update_transform_position(self.entity, nx, ny);
                         return false;
                     }
                     self.despawning = true;
@@ -810,23 +817,10 @@ impl ShopperNpc {
 
             ShopperState::GoingToExit => {
                 if self.path_index >= self.path.len() {
-                    if let Some((ex, ey)) = self.exit_target {
-                        let (cx, cy) = self.pos;
-                        let step = ecs
-                            .world
-                            .read_resource::<crate::scripts::config::BalanceConfig>()
-                            .npc_speed
-                            * dt as f32;
-                        let dx = ex - cx;
-                        let dy = ey - cy;
-                        let dist = (dx * dx + dy * dy).sqrt();
-                        if dist <= step || dist < EPSILON {
+                    if self.exit_target.is_some() {
+                        if self.walk_to_exit(ecs, dt) {
                             self.despawning = true;
-                            return false;
                         }
-                        self.pos = (cx + dx / dist * step, cy + dy / dist * step);
-                        let (nx, ny) = self.pos;
-                        ecs.update_transform_position(self.entity, nx, ny);
                         return false;
                     }
                     self.despawning = true;

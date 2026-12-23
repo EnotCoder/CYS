@@ -453,6 +453,12 @@ fn balance_defaults_are_sane() {
     assert!(cfg.street_ice_cream_start_food <= cfg.max_food_street_ice_cream);
     assert!(cfg.npc_speed > 0.0);
     assert!(cfg.npc_fade_speed > 0.0);
+    assert!((0.0..=0.9).contains(&cfg.npc_speed_jitter));
+    assert!((0.0..=1.0).contains(&cfg.npc_micro_pause_chance));
+    assert!(cfg.npc_micro_pause_min_secs >= 0.0);
+    assert!(cfg.npc_micro_pause_max_secs >= cfg.npc_micro_pause_min_secs);
+    assert!(cfg.npc_micro_pause_interval_min_secs >= 0.0);
+    assert!(cfg.npc_micro_pause_interval_max_secs >= cfg.npc_micro_pause_interval_min_secs);
 }
 
 #[test]
@@ -460,6 +466,12 @@ fn balance_config_publishes_every_field_to_lua() {
     let mut cfg = BalanceConfig::default();
     cfg.shopper_spawn_interval = 1.5;
     cfg.mark_chance = 0.35;
+    cfg.npc_speed_jitter = 0.25;
+    cfg.npc_micro_pause_chance = 0.4;
+    cfg.npc_micro_pause_min_secs = 0.15;
+    cfg.npc_micro_pause_max_secs = 0.45;
+    cfg.npc_micro_pause_interval_min_secs = 1.25;
+    cfg.npc_micro_pause_interval_max_secs = 3.5;
     cfg.object_prices.insert("box".to_string(), 7);
     cfg.font_path = "assets/test-font.otf".to_string();
 
@@ -504,6 +516,30 @@ fn balance_config_publishes_every_field_to_lua() {
     assert_eq!(
         t.get::<f64>("npc_fade_speed").unwrap(),
         cfg.npc_fade_speed as f64
+    );
+    assert_eq!(
+        t.get::<f64>("npc_speed_jitter").unwrap(),
+        cfg.npc_speed_jitter as f64
+    );
+    assert_eq!(
+        t.get::<f64>("npc_micro_pause_chance").unwrap(),
+        cfg.npc_micro_pause_chance
+    );
+    assert_eq!(
+        t.get::<f64>("npc_micro_pause_min_secs").unwrap(),
+        cfg.npc_micro_pause_min_secs
+    );
+    assert_eq!(
+        t.get::<f64>("npc_micro_pause_max_secs").unwrap(),
+        cfg.npc_micro_pause_max_secs
+    );
+    assert_eq!(
+        t.get::<f64>("npc_micro_pause_interval_min_secs").unwrap(),
+        cfg.npc_micro_pause_interval_min_secs
+    );
+    assert_eq!(
+        t.get::<f64>("npc_micro_pause_interval_max_secs").unwrap(),
+        cfg.npc_micro_pause_interval_max_secs
     );
     assert_eq!(t.get::<i64>("spawn_x").unwrap(), cfg.spawn_x as i64);
     assert_eq!(t.get::<i64>("spawn_y").unwrap(), cfg.spawn_y as i64);

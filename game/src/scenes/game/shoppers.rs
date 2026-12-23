@@ -6,6 +6,7 @@ use crate::core::util::rand01;
 use crate::data::map::pathfinding::Node;
 use crate::ecs::components::{FoodStorage, ObjectTag, Transform};
 use crate::GroupInfoResource;
+use crate::npc::characters::{NpcKind, Thought};
 use crate::npc::ShopperNpc;
 use crate::scripts::config::BalanceConfig;
 use crate::scripts::npc::NpcScript;
@@ -32,6 +33,22 @@ fn roll_mark(seed: u32, chance: f64) -> bool {
     }
     let mut state = seed as u64;
     (rand01(&mut state) as f64) < chance
+}
+
+/// Краткая информация о покупателе под курсором (для облачка мысли).
+#[derive(Debug, Clone, Copy)]
+pub struct NpcHover {
+    pub kind: NpcKind,
+    pub seed: u32,
+    pub state: i32,
+    pub going_to_rival: bool,
+    pub pos: (f32, f32),
+}
+
+impl NpcHover {
+    pub fn thought(&self) -> Thought {
+        self.kind.thought(self.seed, self.state, self.going_to_rival)
+    }
 }
 
 pub struct ShopperManager {
@@ -163,17 +180,13 @@ impl ShopperManager {
             let mark = !go_rival
                 && !self.shoppers.iter().any(ShopperNpc::is_mark)
                 && roll_mark(seed, config.mark_chance);
-            let (tex_idle, tex_walk_1, tex_walk_2) = if mark {
-                (TEX_MARK_IDLE, TEX_MARK_WALK_1, TEX_MARK_WALK_2)
+            let kind = if mark {
+                NpcKind::Mark
             } else {
-                // Обычный внешний вид меняется по кругу (3 набора текстур).
-                let tex_set = self.index % 3;
-                self.index += 1;
-                match tex_set {
-                    0 => (TEX_BOB_IDLE, TEX_BOB_WALK_1, TEX_BOB_WALK_2),
-                    1 => (TEX_PLAYER_IDLE, TEX_PLAYER_WALK_1, TEX_PLAYER_WALK_2),
-                    _ => (TEX_SASHA_IDLE, TEX_SASHA_WALK_1, TEX_SASHA_WALK_2),
-                }
+                // Обычный тип случаен; счётчик спавнов добавляет разнообразие seed.
+                let mixed = seed ^ (self.index as u32).wrapping_mul(0x9E37_79B9);
+                self.index = self.index.wrapping_add(1);
+                NpcKind::random_regular(mixed)
             };
             let shopper = if go_rival {
                 ShopperNpc::spawn_rival(
@@ -181,9 +194,7 @@ impl ShopperManager {
                     walkable,
                     spawn_node,
                     Node::new(RIVAL_SHOP_X, RIVAL_SHOP_Y),
-                    tex_idle,
-                    tex_walk_1,
-                    tex_walk_2,
+                    kind,
                 )
             } else {
                 ShopperNpc::spawn(
@@ -195,15 +206,43 @@ impl ShopperManager {
                     candy_pos,
                     arcade_pos,
                     ice_cream_pos,
-                    tex_idle,
-                    tex_walk_1,
-                    tex_walk_2,
+                    kind,
                 )
             };
             if let Some(shopper) = shopper {
                 self.shoppers.push(shopper);
             }
         }
+    }
+
+    /// Ближайший живой покупатель под мировой точкой (без `despawning`).
+    pub fn hit_test(&self, wx: f32, wy: f32) -> Option<NpcHover> {
+        let mut best: Option<(f32, NpcHover)> = None;
+        for shopper in &self.shoppers {
+            if shopper.is_despawning() {
+                continue;
+            }
+            let (px, py) = shopper.pos();
+            let dx = wx - px;
+            let dy = wy - py;
+            if dx.abs() > NPC_HIT_HALF || dy.abs() > NPC_HIT_HALF {
+                continue;
+            }
+            let d2 = dx * dx + dy * dy;
+            if best.as_ref().map_or(true, |(best_d, _)| d2 < *best_d) {
+                best = Some((
+                    d2,
+                    NpcHover {
+                        kind: shopper.kind(),
+                        seed: shopper.seed(),
+                        state: shopper.state_int(),
+                        going_to_rival: shopper.is_rival_visitor(),
+                        pos: (px, py),
+                    },
+                ));
+            }
+        }
+        best.map(|(_, hover)| hover)
     }
 
     /// Применяет новый пак к уже spawned покупателям.
@@ -347,6 +386,91 @@ mod tests {
         manager.refill(&mut ecs, &walkable, &config, 4, true);
 
         assert_eq!(manager.shoppers.len(), 4);
+    }
+
+    #[test]
+    fn regular_spawns_include_new_characters_and_never_peter_or_mark() {
+        let mut ecs = ready_shop();
+        let walkable = load_walkable_cells();
+        let config = fast_config(0.0);
+        let mut manager = ShopperManager::new();
+
+        manager.refill(&mut ecs, &walkable, &config, 22, true);
+
+        assert_eq!(manager.shoppers.len(), 22);
+        let mut ids = HashSet::new();
+        for shopper in &manager.shoppers {
+            let id = shopper.kind().id();
+            assert!(!shopper.is_mark(), "при mark_chance=0 Марка быть не должно");
+            assert_ne!(id, "peter", "Питер не спавнится как покупатель");
+            assert!(matches!(
+                shopper.kind(),
+                NpcKind::Bob
+                    | NpcKind::Player
+                    | NpcKind::Sasha
+                    | NpcKind::Alice
+                    | NpcKind::Kate
+                    | NpcKind::Pavel
+            ));
+            ids.insert(id);
+        }
+        assert!(ids.len() >= 2, "обычные типы должны перемешиваться: {ids:?}");
+    }
+
+    #[test]
+    fn hit_test_picks_the_nearest_live_shopper_and_skips_despawning() {
+        let mut ecs = ready_shop();
+        let walkable = load_walkable_cells();
+        let alice = ShopperNpc::spawn(
+            &mut ecs,
+            &walkable,
+            Node::new(0, -3),
+            Node::new(0, -3),
+            Node::new(2, -3),
+            None,
+            None,
+            None,
+            NpcKind::Alice,
+        )
+        .expect("Алиса не заспавнилась");
+        let pavel = ShopperNpc::spawn(
+            &mut ecs,
+            &walkable,
+            Node::new(1, -3),
+            Node::new(0, -3),
+            Node::new(2, -3),
+            None,
+            None,
+            None,
+            NpcKind::Pavel,
+        )
+        .expect("Павел не заспавнился");
+        let p1 = alice.pos();
+        let p2 = pavel.pos();
+        assert!((p2.0 - p1.0 - 1.0).abs() < 1e-4);
+
+        let mut manager = ShopperManager::new();
+        manager.shoppers.push(alice);
+        manager.shoppers.push(pavel);
+
+        // Обе точки в пределах хитбокса: ближе к (0.6, y) стоит Павел.
+        let hover = manager
+            .hit_test(p1.0 + 0.6, p1.1)
+            .expect("под курсором должен быть покупатель");
+        assert_eq!(hover.kind, NpcKind::Pavel);
+        assert_eq!(hover.pos, p2);
+        assert_eq!(hover.thought(), NpcKind::Pavel.thought(hover.seed, hover.state, hover.going_to_rival));
+
+        // Ушедший (despawning) покупатель не ловится курсором.
+        manager.shoppers[1].request_despawn();
+        assert!(manager.hit_test(p2.0, p2.1).is_none());
+        let hover = manager
+            .hit_test(p1.0 + 0.3, p1.1)
+            .expect("живая Алиса остаётся под курсором");
+        assert_eq!(hover.kind, NpcKind::Alice);
+
+        // Мимо хитбокса — nil.
+        assert!(manager.hit_test(p1.0 + 0.8, p1.1).is_none());
     }
 
     #[test]

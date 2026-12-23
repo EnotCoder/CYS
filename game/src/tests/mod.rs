@@ -264,9 +264,7 @@ fn shopper_walks_in_through_the_door_and_back_out() {
         None,
         None,
         None,
-        TEX_BOB_IDLE,
-        TEX_BOB_WALK_1,
-        TEX_BOB_WALK_2,
+        crate::npc::characters::NpcKind::Bob,
     )
     .expect("покупатель не заспавнился: нет пути с улицы");
 

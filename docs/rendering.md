@@ -96,7 +96,7 @@ Z_MAP=0.0 → Z_CARPET=1.0 → Z_LIGHT=1.2 → Z_DECOR=1.5 (Z_DOOR)
 → Z_UI_TEXT=3.005 → Z_UI_DIALOG_DIM=3.006 → Z_UI_DIALOG=3.007
 → Z_UI_DIALOG_TEXT=3.008 → Z_UI_MODAL_PANEL=3.020
 → Z_UI_MODAL_CONTROL=3.021 → Z_UI_MODAL_SCROLL_THUMB=3.0215
-→ Z_UI_MODAL_TEXT=3.022
+→ Z_UI_MODAL_TEXT=3.022 → Z_UI_TOAST_BG=3.030 → Z_UI_TOAST_TEXT=3.031
 ```
 
 The door lives at `Z_DECOR` (not `Z_MAP`) because its open texture is
@@ -113,7 +113,9 @@ UI sub-layers: backdrops `Z_UI_BACKDROP` 2.99, base UI `Z_UI` 3.0,
 scroll/slider handles `Z_UI_SCROLL_THUMB` 3.0046, `Z_UI_TEXT` 3.005,
 dialog dim/panel/text 3.006/3.007/3.008, and the top-level modal windows
 (Settings and Mods) `Z_UI_MODAL_PANEL` 3.020 / `Z_UI_MODAL_CONTROL` 3.021 /
-`Z_UI_MODAL_SCROLL_THUMB` 3.0215 / `Z_UI_MODAL_TEXT` 3.022.
+`Z_UI_MODAL_SCROLL_THUMB` 3.0215 / `Z_UI_MODAL_TEXT` 3.022. Achievement
+toasts sit above every modal at `Z_UI_TOAST_BG` 3.030 / `Z_UI_TOAST_TEXT`
+3.031 so a newly unlocked achievement is visible even while a panel is open.
 
 Hints and tooltips sit above the base inventory/hotbar layers so item prices
 are never hidden behind inventory cells, but below window panels and dialogs so

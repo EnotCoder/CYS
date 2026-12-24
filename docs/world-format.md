@@ -186,6 +186,25 @@ A corrupt or missing world file makes `load_from_disk` return `false`; the game
 falls back to a fresh level instead of crashing. Unknown JSON fields are ignored
 by `serde`, and missing optional fields fall back to defaults where declared.
 
+## Achievements
+
+`data/achievements.json` stores global player achievements separately from
+world saves:
+
+```json
+{
+  "unlocked": ["hello_world", "steady_income"]
+}
+```
+
+Known ids are `hello_world`, `steady_income`, `in_the_bowels`,
+`thanks_mark` and `goodbye_peter`. Unknown ids and duplicates are ignored on
+load. A missing or broken file starts with no unlocked achievements. Loading an
+older world retroactively adds `in_the_bowels`, `thanks_mark` and
+`goodbye_peter` when its saved basement, owned items or Peter-deal flag show
+that they were already completed; `hello_world` and `steady_income` are not
+inferred from old saves.
+
 ## Settings
 
 `data/settings.json` is separate from worlds: it applies to the application, not to a

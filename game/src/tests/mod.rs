@@ -7,6 +7,7 @@
 //  сюда добавляются тесты по мере развития игры.
 // ========================================================================
 
+mod achievements_tests;
 mod anim_tests;
 mod data_integrity;
 mod docs;
@@ -970,13 +971,15 @@ fn inventory_index_flips_rows_so_grid_fills_bottom_up() {
 #[test]
 fn menu_buttons_are_ordered_and_do_not_overlap() {
     use crate::core::constants::{
-        BTN_H, BTN_Y, MENU_SETTINGS_H, MENU_SETTINGS_Y, MODS_H, MODS_Y, QUIT_H, QUIT_Y,
+        ACHIEVEMENTS_H, ACHIEVEMENTS_Y, BTN_H, BTN_Y, MENU_SETTINGS_H, MENU_SETTINGS_Y, MODS_H,
+        MODS_Y, QUIT_H, QUIT_Y,
     };
 
     let rows = [
         ("Play", BTN_Y, BTN_H),
         ("Settings", MENU_SETTINGS_Y, MENU_SETTINGS_H),
         ("Mods", MODS_Y, MODS_H),
+        ("Achievements", ACHIEVEMENTS_Y, ACHIEVEMENTS_H),
         ("Quit", QUIT_Y, QUIT_H),
     ];
     for pair in rows.windows(2) {

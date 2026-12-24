@@ -167,14 +167,33 @@ for the first 0.35 s, so a slow mobile surface or the tap that dismissed the
 splash cannot swallow the cutscene. Returning from the game to the menu never
 replays the splash or the intro.
 
-After the cutscene the main menu shows the game logo and four buttons:
-**Play** (world selection), **Settings**, **Mods** and **Quit**. The logo and
-buttons fade in with a slight upward slide and a small scale settle, staggered
-from top to bottom. **Settings**
-opens the same panel as the in-game settings, minus **Back to menu** (there is
-nowhere to go back to); `Escape` or a click outside closes it. **Mods** opens
-the same scrollable enable/disable panel as **Settings → Mods...** in game;
-`Escape` or **Close** returns to the menu. See [mods.md](mods.md).
+After the cutscene the main menu shows the game logo and five buttons:
+**Play** (world selection), **Settings**, **Mods**, **Awards** and **Quit**.
+The logo and buttons fade in with a slight upward slide and a small scale
+settle, staggered from top to bottom. **Settings** opens the same panel as the
+in-game settings, minus **Back to menu** (there is nowhere to go back to);
+`Escape` or a click outside closes it. **Mods** opens the same scrollable
+enable/disable panel as **Settings → Mods...** in game; `Escape` or **Close**
+returns to the menu. See [mods.md](mods.md).
+
+**Awards** (the achievements button) opens a window listing all five
+achievements with their unlocked/locked status and a `N/5` counter.
+`Escape`, Back, the button or a click outside the panel closes it. Progress
+is global rather than per-world and is stored in `data/achievements.json`:
+
+| Achievement | Id | Unlocked when |
+|---|---|---|
+| Hello World | `hello_world` | a new world is created |
+| Steady Income | `steady_income` | a shopper pays at the cash register (Rust or Lua path) or the background shop earns income while the basement is open |
+| In the Bowels of the Earth | `in_the_bowels` | the basement entrance is successfully placed |
+| Thanks, Mark | `thanks_mark` | anything is bought from Mark in the shop |
+| Goodbye, Peter | `goodbye_peter` | Peter's shop is bought out |
+
+New unlocks appear as queued transient toasts at the top of the screen
+(`Achievement unlocked: …`), automatically fading after a short delay and
+never blocking input. Loading an older save retroactively grants basement,
+shop-purchase and Peter-deal achievements when its saved state proves they were
+completed. See [world-format.md](world-format.md) for the JSON format.
 
 ## Shop, settings, tutorial
 

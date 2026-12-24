@@ -684,6 +684,11 @@ impl ShopperNpc {
                         .read_resource::<crate::scripts::config::BalanceConfig>()
                         .money_at_cassa;
                     ecs.world.write_resource::<Money>().0 += income;
+                    if income > 0 {
+                        crate::achievements::unlock(
+                            crate::achievements::Achievement::SteadyIncome,
+                        );
+                    }
                     crate::audio::play("cash");
                     self.choose_extra(ecs, walkable, true, true, true);
                 }
@@ -717,6 +722,11 @@ impl ShopperNpc {
                         .read_resource::<crate::scripts::config::BalanceConfig>()
                         .money_at_candy;
                     ecs.world.write_resource::<Money>().0 += income;
+                    if income > 0 {
+                        crate::achievements::unlock(
+                            crate::achievements::Achievement::SteadyIncome,
+                        );
+                    }
                     crate::audio::play("cash");
                     self.choose_extra(ecs, walkable, false, true, true);
                 }
@@ -752,6 +762,11 @@ impl ShopperNpc {
                         .read_resource::<crate::scripts::config::BalanceConfig>()
                         .money_at_arcade;
                     ecs.world.write_resource::<Money>().0 += income;
+                    if income > 0 {
+                        crate::achievements::unlock(
+                            crate::achievements::Achievement::SteadyIncome,
+                        );
+                    }
                     crate::audio::play("coin");
                     self.choose_extra(ecs, walkable, false, false, true);
                 }
@@ -794,6 +809,11 @@ impl ShopperNpc {
                         .read_resource::<crate::scripts::config::BalanceConfig>()
                         .money_at_street_ice_cream;
                     ecs.world.write_resource::<Money>().0 += income;
+                    if income > 0 {
+                        crate::achievements::unlock(
+                            crate::achievements::Achievement::SteadyIncome,
+                        );
+                    }
                     crate::audio::play("cash");
                     if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
                         self.state = ShopperState::GoingToExit;

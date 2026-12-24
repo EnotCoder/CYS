@@ -37,6 +37,8 @@ fn render_layers_are_strictly_ordered() {
     assert!(Z_UI_MODAL_PANEL < Z_UI_MODAL_CONTROL);
     assert!(Z_UI_MODAL_CONTROL < Z_UI_MODAL_SCROLL_THUMB);
     assert!(Z_UI_MODAL_SCROLL_THUMB < Z_UI_MODAL_TEXT);
+    assert!(Z_UI_MODAL_TEXT < Z_UI_TOAST_BG);
+    assert!(Z_UI_TOAST_BG < Z_UI_TOAST_TEXT);
     // Дверь рисуется на слое декора — под покупателями.
     assert_eq!(Z_DOOR, Z_DECOR);
 }

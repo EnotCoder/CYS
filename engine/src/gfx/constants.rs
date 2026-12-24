@@ -68,6 +68,9 @@ pub const Z_UI_MODAL_PANEL: f32 = 3.020;
 pub const Z_UI_MODAL_CONTROL: f32 = 3.021;
 pub const Z_UI_MODAL_SCROLL_THUMB: f32 = 3.0215;
 pub const Z_UI_MODAL_TEXT: f32 = 3.022;
+// Уведомления о достижениях — поверх любых открытых окон и модальных панелей.
+pub const Z_UI_TOAST_BG: f32 = 3.030;
+pub const Z_UI_TOAST_TEXT: f32 = 3.031;
 
 // Кнопка «В меню» на экране банкротства (координаты UI, мировые единицы).
 pub const BANKRUPT_BTN_X: f32 = 0.0;
@@ -429,25 +432,29 @@ pub const CARPET_NAMES: [&str; 8] = [
 
 // === Меню ===
 pub const BTN_X: f32 = 0.0;
-pub const BTN_Y: f32 = 0.1;
+pub const BTN_Y: f32 = 0.35;
 pub const BTN_W: f32 = 2.0;
-pub const BTN_H: f32 = 0.8;
-// Кнопки идут подряд: Play → Settings → Mods → Quit.
+pub const BTN_H: f32 = 0.72;
+// Кнопки идут подряд: Play → Settings → Mods → Achievements → Quit.
 pub const MENU_SETTINGS_X: f32 = 0.0;
-pub const MENU_SETTINGS_Y: f32 = -0.9;
+pub const MENU_SETTINGS_Y: f32 = -0.52;
 pub const MENU_SETTINGS_W: f32 = 2.0;
-pub const MENU_SETTINGS_H: f32 = 0.8;
+pub const MENU_SETTINGS_H: f32 = 0.72;
 pub const MODS_X: f32 = 0.0;
-pub const MODS_Y: f32 = -1.9;
+pub const MODS_Y: f32 = -1.39;
 pub const MODS_W: f32 = 2.0;
-pub const MODS_H: f32 = 0.8;
+pub const MODS_H: f32 = 0.72;
+pub const ACHIEVEMENTS_X: f32 = 0.0;
+pub const ACHIEVEMENTS_Y: f32 = -2.26;
+pub const ACHIEVEMENTS_W: f32 = 2.0;
+pub const ACHIEVEMENTS_H: f32 = 0.72;
 pub const QUIT_X: f32 = 0.0;
-pub const QUIT_Y: f32 = -2.9;
+pub const QUIT_Y: f32 = -3.13;
 pub const QUIT_W: f32 = 2.0;
-pub const QUIT_H: f32 = 0.8;
+pub const QUIT_H: f32 = 0.72;
 pub const MENU_MAP_SIZE: f32 = 0.8;
 pub const LOGO_X: f32 = 0.0;
-pub const LOGO_Y: f32 = 2.0;
+pub const LOGO_Y: f32 = 2.15;
 pub const LOGO_W: f32 = 2.5;
 pub const LOGO_H: f32 = 2.5;
 // Синусоидальное покачивание логотипа в главном меню: амплитуда (в мировых

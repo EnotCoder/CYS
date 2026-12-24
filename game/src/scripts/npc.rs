@@ -19,6 +19,28 @@ use std::cell::RefCell;
 /// Путь к скрипту NPC; при его отсутствии используется Rust-автомат.
 const SCRIPT_PATH: &str = "assets/scripts/npc.lua";
 
+/// Начисляет деньги из Lua-примитива `add_money` и открывает достижение
+/// «Стабильный заработок» при положительном доходе.
+pub(crate) fn apply_add_money(ecs: &mut EcsAdapter, n: i32) {
+    let before = ecs.world.read_resource::<Money>().0;
+    ecs.world.write_resource::<Money>().0 = before + n;
+    crate::scripts::mods::emit(
+        crate::scripts::mods::EVENT_MONEY_CHANGED,
+        &[
+            (
+                "amount",
+                crate::scripts::mods::ModArg::Int(before as i64 + n as i64),
+            ),
+            ("delta", crate::scripts::mods::ModArg::Int(n as i64)),
+        ],
+        0.0,
+    );
+    crate::audio::play("cash");
+    if n > 0 {
+        crate::achievements::unlock(crate::achievements::Achievement::SteadyIncome);
+    }
+}
+
 /// Движок Lua-скриптов NPC. Создаётся один раз и переиспользуется.
 pub struct NpcScript {
     lua: Lua,
@@ -325,21 +347,8 @@ impl NpcScript {
             let add_money = ctx.create_function({
                 let ecs = ecs_cell_ref;
                 move |_, n: i32| -> mlua::Result<()> {
-                    let ecs_borrow = ecs.borrow_mut();
-                    let before = ecs_borrow.world.read_resource::<Money>().0;
-                    ecs_borrow.world.write_resource::<Money>().0 = before + n;
-                    crate::scripts::mods::emit(
-                        crate::scripts::mods::EVENT_MONEY_CHANGED,
-                        &[
-                            (
-                                "amount",
-                                crate::scripts::mods::ModArg::Int(before as i64 + n as i64),
-                            ),
-                            ("delta", crate::scripts::mods::ModArg::Int(n as i64)),
-                        ],
-                        0.0,
-                    );
-                    crate::audio::play("cash");
+                    let mut ecs_borrow = ecs.borrow_mut();
+                    apply_add_money(&mut **ecs_borrow, n);
                     Ok(())
                 }
             })?;

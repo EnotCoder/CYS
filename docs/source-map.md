@@ -66,6 +66,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 ### Root and facade
 
 - `game/src/lib.rs` — public API of the `cys_game` crate.
+- `game/src/achievements.rs` — global achievement catalog, state and notifications queue.
 - `game/src/i18n.rs` — language selection and translation lookup.
 - `game/src/core/mod.rs` — game core facade and gameplay provider initialization.
 - `game/src/core/util.rs` — gameplay utilities that depend on ECS and data.
@@ -103,6 +104,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 ### `npc` — shoppers
 
 - `game/src/npc/mod.rs` — `ShopperNpc` and the NPC module root.
+- `game/src/npc/characters.rs` — shopper character kinds and personal speeds.
 - `game/src/npc/interactions.rs` — NPC interactions.
 - `game/src/npc/movement.rs` — NPC movement.
 
@@ -130,6 +132,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 ### `ui` — gameplay windows
 
 - `game/src/ui/mod.rs` — gameplay UI module root.
+- `game/src/ui/achievements.rs` — achievements window and toast notifications.
 - `game/src/ui/anim.rs` — UI animations.
 - `game/src/ui/console.rs` — developer console overlay.
 - `game/src/ui/inventory.rs` — inventory.
@@ -155,6 +158,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 ### `tests` — unit tests
 
 - `game/src/tests/mod.rs` — test registration.
+- `game/src/tests/achievements_tests.rs` — achievement trigger tests.
 - `game/src/tests/helpers.rs` — shared test helpers.
 - `game/src/tests/anim_tests.rs` — animation tests.
 - `game/src/tests/data_integrity.rs` — data integrity checks.

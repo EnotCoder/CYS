@@ -425,6 +425,7 @@ pub fn add(ecs: &mut EcsAdapter, slots: &mut Vec<Slot>, act_slot: i32, gx: i32, 
         if active_slot.name == "basement" {
             // Подвал можно поставить только один — фиксируем это.
             ecs.world.write_resource::<BasementPlaced>().0 = true;
+            crate::achievements::unlock(crate::achievements::Achievement::InTheBowels);
         } else if active_slot.name == "box" {
             // Ящик и стеллаж хранят еду для покупателей.
             let max_food = ecs

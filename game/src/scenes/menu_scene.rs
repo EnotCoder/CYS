@@ -7,6 +7,7 @@ use crate::save::{
     create_world_with_name, delete_world, list_worlds, WorldSelection, SELECTED_WORLD,
 };
 use crate::scenes::scene_trait::{Scene, SceneAction};
+use crate::ui::achievements::{AchievementToasts, AchievementsWindow};
 use crate::ui::mods::Mods;
 use crate::ui::settings::Settings;
 use crate::ui::text_input::TEXT_INPUT;
@@ -18,6 +19,7 @@ use specs::WorldExt;
 
 const MENU_APPEAR_DURATION: f32 = 0.45;
 const MENU_APPEAR_STAGGER: f32 = 0.09;
+const ACHIEVEMENTS_LABEL_FONT: f32 = 42.0;
 
 // ========================================================================
 //  MenuScene — главное меню игры
@@ -39,6 +41,8 @@ enum MenuState {
     Settings,
     /// Панель Mods: список модов с галочками и прокруткой
     Mods,
+    /// Окно достижений игрока
+    Achievements,
     Worlds,
     /// Ввод названия нового мира (поле + кнопки «Создать»/«Назад»)
     Naming,
@@ -71,21 +75,27 @@ pub struct MenuScene {
     settings_label: Option<specs::Entity>,
     mods_bg: Option<Panel>,
     mods_label: Option<specs::Entity>,
+    achievements_bg: Option<Panel>,
+    achievements_label: Option<specs::Entity>,
     quit_bg: Option<Panel>,
     quit_label: Option<specs::Entity>,
     // Текущее состояние наведения курсора для подсветки кнопок
     play_hover: bool,
     settings_hover: bool,
     mods_hover: bool,
+    achievements_hover: bool,
     quit_hover: bool,
     // Плавный масштаб панелей при наведении (hover-анимация кнопок)
     play_scale: f32,
     settings_scale: f32,
     mods_scale: f32,
+    achievements_scale: f32,
     quit_scale: f32,
-    // Окна настроек и модов (используются и в игре)
+    // Окна настроек, модов и достижений (используются и в игре)
     settings_ui: Settings,
     mods_ui: Mods,
+    achievements_ui: AchievementsWindow,
+    toasts: AchievementToasts,
     // Замер времени кадра для интерполяции по dt
     last_frame: Option<std::time::Instant>,
     // Адаптивный масштаб фона под соотношение сторон экрана
@@ -142,18 +152,24 @@ impl MenuScene {
             settings_label: None,
             mods_bg: None,
             mods_label: None,
+            achievements_bg: None,
+            achievements_label: None,
             quit_bg: None,
             quit_label: None,
             play_hover: false,
             settings_hover: false,
             mods_hover: false,
+            achievements_hover: false,
             quit_hover: false,
             play_scale: 1.0,
             settings_scale: 1.0,
             mods_scale: 1.0,
+            achievements_scale: 1.0,
             quit_scale: 1.0,
             settings_ui,
             mods_ui: Mods::new(),
+            achievements_ui: AchievementsWindow::new(),
+            toasts: AchievementToasts::new(),
             last_frame: None,
             ui_scale: MENU_MAP_SIZE,
             ui_size_scale: MENU_MAP_SIZE,
@@ -190,6 +206,7 @@ impl MenuScene {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) {
+        self.toasts.clear();
         self.destroy_content(ecs);
         ecs.clear_world();
         self.weather_fx.reset();
@@ -273,6 +290,22 @@ impl MenuScene {
                 ecs.update_sprite_alpha(overlay, 0.6);
                 ecs.update_transform_z(overlay, Z_UI_BACKDROP);
                 self.mods_ui.open(ecs, text_renderer, device, queue);
+            }
+            MenuState::Achievements => {
+                crate::data::map::load_map_to_ecs(ecs);
+                Self::place_decor(ecs);
+                let overlay = ecs.add_ui_sized(
+                    0.0,
+                    0.0,
+                    100.0,
+                    100.0,
+                    "assets/tex/dev_tools/black.png",
+                    device,
+                    queue,
+                );
+                ecs.update_sprite_alpha(overlay, 0.6);
+                ecs.update_transform_z(overlay, Z_UI_BACKDROP);
+                self.achievements_ui.open(ecs, text_renderer, device, queue);
             }
             MenuState::Worlds => {
                 // Тот же фон, что и в главном меню (карта + декор), но с
@@ -428,6 +461,15 @@ impl MenuScene {
         create_panel(ecs, device, queue, &mut settings_panel);
         let mut mods_panel = Panel::textured(MODS_X, MODS_Y, MODS_W, MODS_H, 1.0, TEX_BUTTON);
         create_panel(ecs, device, queue, &mut mods_panel);
+        let mut achievements_panel = Panel::textured(
+            ACHIEVEMENTS_X,
+            ACHIEVEMENTS_Y,
+            ACHIEVEMENTS_W,
+            ACHIEVEMENTS_H,
+            1.0,
+            TEX_BUTTON,
+        );
+        create_panel(ecs, device, queue, &mut achievements_panel);
         let mut quit_panel = Panel::textured(QUIT_X, QUIT_Y, QUIT_W, QUIT_H, 1.0, TEX_BUTTON);
         create_panel(ecs, device, queue, &mut quit_panel);
         let pl = text_renderer.add_text_fit(
@@ -469,6 +511,19 @@ impl MenuScene {
             1.0,
             BTN_TEXT_COLOR,
         );
+        let al = text_renderer.add_text_fit(
+            ecs,
+            device,
+            queue,
+            crate::i18n::tr("achievements_menu"),
+            ACHIEVEMENTS_LABEL_FONT,
+            ACHIEVEMENTS_X,
+            ACHIEVEMENTS_Y + 0.05,
+            ACHIEVEMENTS_W * 0.75,
+            1.0,
+            1.0,
+            BTN_TEXT_COLOR,
+        );
         let ql = text_renderer.add_text_fit(
             ecs,
             device,
@@ -488,6 +543,8 @@ impl MenuScene {
         self.settings_label = Some(sl);
         self.mods_bg = Some(mods_panel);
         self.mods_label = Some(ml);
+        self.achievements_bg = Some(achievements_panel);
+        self.achievements_label = Some(al);
         self.quit_bg = Some(quit_panel);
         self.quit_label = Some(ql);
         Self::place_decor(ecs);
@@ -678,6 +735,7 @@ impl MenuScene {
         self.logo = None;
         self.settings_ui.reset(ecs);
         self.mods_ui.reset(ecs);
+        self.achievements_ui.reset(ecs);
         if let Some(mut p) = self.play_bg.take() {
             destroy_panel(ecs, &mut p);
         }
@@ -685,6 +743,9 @@ impl MenuScene {
             destroy_panel(ecs, &mut p);
         }
         if let Some(mut p) = self.mods_bg.take() {
+            destroy_panel(ecs, &mut p);
+        }
+        if let Some(mut p) = self.achievements_bg.take() {
             destroy_panel(ecs, &mut p);
         }
         if let Some(mut p) = self.quit_bg.take() {
@@ -697,6 +758,9 @@ impl MenuScene {
             ecs.delete_entity(e);
         }
         if let Some(e) = self.mods_label.take() {
+            ecs.delete_entity(e);
+        }
+        if let Some(e) = self.achievements_label.take() {
             ecs.delete_entity(e);
         }
         if let Some(e) = self.quit_label.take() {
@@ -903,7 +967,10 @@ impl Scene for MenuScene {
         // Панели Settings (9.0 x 6.0) и Mods (10.0 x 7.4) шире обычного меню,
         // поэтому в этих состояниях масштаб UI считается по «игровым» границам.
         // Фон остаётся на месте (map_size по-прежнему берёт self.ui_scale).
-        let wide_ui = matches!(self.state, MenuState::Settings | MenuState::Mods);
+        let wide_ui = matches!(
+            self.state,
+            MenuState::Settings | MenuState::Mods | MenuState::Achievements
+        );
         let (ui_half_w, ui_half_h) = if wide_ui {
             (GAME_UI_HALF_W, GAME_UI_HALF_H)
         } else {
@@ -915,6 +982,9 @@ impl Scene for MenuScene {
             self.ready = true;
             self.setup_content(ecs, text_renderer, device, queue);
         }
+
+        self.toasts
+            .tick(ecs, text_renderer, device, queue, dt);
 
         let season = *ecs.world.read_resource::<crate::ecs::components::Season>();
         self.weather_fx.tick(ecs, device, queue, season, dt);
@@ -930,6 +1000,15 @@ impl Scene for MenuScene {
             MenuState::Mods => {
                 self.update_mods(dt, input, window_size, ecs, text_renderer, device, queue)
             }
+            MenuState::Achievements => self.update_achievements(
+                dt,
+                input,
+                window_size,
+                ecs,
+                text_renderer,
+                device,
+                queue,
+            ),
             MenuState::Worlds => {
                 self.update_worlds(input, window_size, ecs, text_renderer, device, queue)
             }
@@ -1152,6 +1231,37 @@ impl MenuScene {
             );
         }
 
+        // Подсветка кнопки Achievements при наведении
+        let h = Self::is_inside(
+            input,
+            window_size,
+            ACHIEVEMENTS_X,
+            ACHIEVEMENTS_Y,
+            ACHIEVEMENTS_W,
+            ACHIEVEMENTS_H,
+        );
+        if h != self.achievements_hover {
+            self.achievements_hover = h;
+            if h {
+                crate::audio::play("hover");
+            }
+            let color = if h { GREEN } else { BTN_TEXT_COLOR };
+            self.achievements_label = Self::set_label_texture(
+                ecs,
+                self.achievements_label,
+                text_renderer,
+                device,
+                queue,
+                crate::i18n::tr("achievements_menu"),
+                ACHIEVEMENTS_LABEL_FONT,
+                ACHIEVEMENTS_X,
+                ACHIEVEMENTS_Y + 0.05,
+                ACHIEVEMENTS_W * 0.75,
+                1.0,
+                color,
+            );
+        }
+
         // Подсветка кнопки Quit при наведении
         let h = Self::is_inside(input, window_size, QUIT_X, QUIT_Y, QUIT_W, QUIT_H);
         if h != self.quit_hover {
@@ -1181,10 +1291,12 @@ impl MenuScene {
         let play_target = if self.play_hover { 1.12 } else { 1.0 };
         let settings_target = if self.settings_hover { 1.12 } else { 1.0 };
         let mods_target = if self.mods_hover { 1.12 } else { 1.0 };
+        let achievements_target = if self.achievements_hover { 1.12 } else { 1.0 };
         let quit_target = if self.quit_hover { 1.12 } else { 1.0 };
         self.play_scale += (play_target - self.play_scale) * k;
         self.settings_scale += (settings_target - self.settings_scale) * k;
         self.mods_scale += (mods_target - self.mods_scale) * k;
+        self.achievements_scale += (achievements_target - self.achievements_scale) * k;
         self.quit_scale += (quit_target - self.quit_scale) * k;
         if (play_target - self.play_scale).abs() < 0.0001 {
             self.play_scale = play_target;
@@ -1194,6 +1306,9 @@ impl MenuScene {
         }
         if (mods_target - self.mods_scale).abs() < 0.0001 {
             self.mods_scale = mods_target;
+        }
+        if (achievements_target - self.achievements_scale).abs() < 0.0001 {
+            self.achievements_scale = achievements_target;
         }
         if (quit_target - self.quit_scale).abs() < 0.0001 {
             self.quit_scale = quit_target;
@@ -1224,12 +1339,20 @@ impl MenuScene {
                 3,
             ),
             (
+                self.achievements_bg.as_ref().and_then(|p| p.entity),
+                self.achievements_label,
+                ACHIEVEMENTS_X,
+                ACHIEVEMENTS_Y,
+                self.achievements_scale,
+                4,
+            ),
+            (
                 self.quit_bg.as_ref().and_then(|p| p.entity),
                 self.quit_label,
                 QUIT_X,
                 QUIT_Y,
                 self.quit_scale,
-                4,
+                5,
             ),
         ];
         for (bg, label, x, y, hover_scale, index) in buttons {
@@ -1279,6 +1402,19 @@ impl MenuScene {
         if clicked(input, MODS_X, MODS_Y, MODS_W, MODS_H) {
             crate::audio::play("click");
             self.state = MenuState::Mods;
+            self.setup_content(ecs, text_renderer, device, queue);
+            return SceneAction::None;
+        }
+        // Окно достижений по клику на Achievements
+        if clicked(
+            input,
+            ACHIEVEMENTS_X,
+            ACHIEVEMENTS_Y,
+            ACHIEVEMENTS_W,
+            ACHIEVEMENTS_H,
+        ) {
+            crate::audio::play("click");
+            self.state = MenuState::Achievements;
             self.setup_content(ecs, text_renderer, device, queue);
             return SceneAction::None;
         }
@@ -1435,6 +1571,42 @@ impl MenuScene {
         if input.key_pressed(winit::keyboard::KeyCode::Escape)
             || outside_click
             || !self.mods_ui.open
+        {
+            crate::audio::play("click");
+            self.state = MenuState::Main;
+            self.setup_content(ecs, text_renderer, device, queue);
+        }
+        SceneAction::None
+    }
+
+    /// Окно достижений в меню: показ списка, закрытие по Escape, Back,
+    /// клику «Назад» или вне панели.
+    fn update_achievements(
+        &mut self,
+        dt: f64,
+        input: &dyn InputSource,
+        window_size: (f32, f32),
+        ecs: &mut crate::EcsAdapter,
+        text_renderer: &mut crate::ui::text_renderer::TextRenderer,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> SceneAction {
+        self.achievements_ui.tick(ecs, dt);
+        self.achievements_ui
+            .tick_hover(ecs, input, window_size, dt);
+
+        let mut outside_click = false;
+        if let Some((mx, my)) = input.cursor() {
+            let (wx, wy) = crate::ui::system::ndc_to_ui(mx, my, window_size);
+            let p = &self.achievements_ui.panel;
+            let inside = (wx - p.x).abs() <= p.w / 2.0 && (wy - p.y).abs() <= p.h / 2.0;
+            outside_click = input.mouse_pressed(winit::event::MouseButton::Left) && !inside;
+        }
+
+        if input.key_pressed(winit::keyboard::KeyCode::Escape)
+            || input.key_pressed(winit::keyboard::KeyCode::BrowserBack)
+            || outside_click
+            || self.achievements_ui.back_clicked(input, window_size)
         {
             crate::audio::play("click");
             self.state = MenuState::Main;
@@ -1689,6 +1861,7 @@ impl MenuScene {
         let name = name.trim();
         let name = if name.is_empty() { "World" } else { name };
         let meta = create_world_with_name(name);
+        crate::achievements::unlock(crate::achievements::Achievement::HelloWorld);
         TEXT_INPUT.set_active(false);
         *SELECTED_WORLD.lock().unwrap() = WorldSelection::New(meta.id);
         SceneAction::Switch("game".to_string())

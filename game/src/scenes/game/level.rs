@@ -105,6 +105,7 @@ impl GameScene {
             self.inventory.exit(ecs);
         }
 
+        self.toasts.reset(ecs);
         ecs.clear_world();
         self.clear_food_fx();
         self.particles.reset(ecs);
@@ -470,6 +471,16 @@ impl GameScene {
             Ok(d) => d,
             Err(_) => return false,
         };
+        let has_basement = data.basement_placed
+            || data
+                .levels
+                .values()
+                .any(|level| level.objects.iter().any(|o| o.slot_name == "basement"));
+        let retroactive = crate::achievements::achievements_from_save(
+            has_basement,
+            &data.shop_owned,
+            data.peter_deal_paid,
+        );
         crate::audio::play("save");
 
         // Восстанавливаем глобальные ресурсы мира и настройки игрока
@@ -524,6 +535,9 @@ impl GameScene {
 
         // Строим сохранённый уровень (объекты уже в level_states)
         self.load_level(ecs, text_renderer, device, queue, self.current_level, true);
+        for achievement in retroactive {
+            crate::achievements::unlock(achievement);
+        }
         true
     }
 

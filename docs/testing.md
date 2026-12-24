@@ -27,6 +27,7 @@ selected by name, for example `cargo test door`.
 | `game/src/tests/npc_tests.rs` | shopper states, movement, food/candy, registers, routing, fade, door |
 | `game/src/tests/input_tests.rs` | zoom, UI hit tests, slider, shop scrolling, world name, door fade, weather |
 | `game/src/tests/anim_tests.rs` | `PanelAnim` open/close/cancel and text sprites |
+| `game/src/tests/achievements_tests.rs` | achievement unlock dedup/queue, basement placement, cashier income and Lua `add_money` triggers |
 | `game/src/tests/mods_tests.rs` | mod discovery, manifest defaults and `use` parsing, path sandbox, blocked Lua globals, events, balance/item overrides, texture layers, `enabled_from`, `write_use_flag`, bundled manifests |
 | `game/src/ui/mods.rs` (unit test) | page flipping and scrollbar thumb math; a scrolled row resolves to its own mod id; shared status text sprite is kept while another mod row still uses it |
 | `game/src/tests/texture_pack_tests.rs` | file overlay, `pack.json` overrides, path safety, vanilla fallback |
@@ -87,6 +88,9 @@ Before a release, run the game and check:
 - **Settings** button in the main menu (after Play) opens the in-game settings
   without the **Back to menu** button; changing VSync, sound, pack, shader or
   zoom writes `data/settings.json`, and `Escape` returns to the menu;
+- **Awards** button in the main menu opens the achievements window with all five rows and an `N/5` counter; `Escape`, Back or a click outside closes it;
+- creating a world, receiving shopper income, placing the basement, buying from Mark and buying Peter's shop each unlock their achievement once, show a non-blocking top toast, and persist in `data/achievements.json`;
+- loading an old save with a placed basement, owned shop item or paid Peter deal retroactively unlocks the matching achievements;
 - **Mods** button in the main menu opens the panel; toggling `double_money` /
   `big_shop` shows `Pending restart`, and re-entering the world applies balance
   and item changes; disabling one mod and enabling the other keeps both status

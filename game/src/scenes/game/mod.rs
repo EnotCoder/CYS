@@ -144,6 +144,8 @@ pub struct GameScene {
     // Сделка с Питером: конкурента можно выкупить за $300.
     peter_deal_paid: bool,
     peter_deal: Option<PeterDealDialog>,
+    // Всплывающие уведомления о полученных достижениях.
+    toasts: crate::ui::achievements::AchievementToasts,
 }
 
 struct PeterDealDialog {
@@ -227,6 +229,7 @@ impl GameScene {
             pending_vsync: None,
             peter_deal_paid: false,
             peter_deal: None,
+            toasts: crate::ui::achievements::AchievementToasts::new(),
         }
     }
 
@@ -762,6 +765,7 @@ impl Scene for GameScene {
         self.tutorial = tutorial::Tutorial::new();
         self.peter_deal_paid = false;
         self.peter_deal = None;
+        self.toasts.clear();
         crate::audio::stop_ambient();
         let season = *ecs.world.read_resource::<crate::ecs::components::Season>();
         self.weather.selected = season;
@@ -878,6 +882,9 @@ impl Scene for GameScene {
         // первый кадр не должен «проскакивать» десятки секунд игрового времени.
         let dt = (now - self.last_frame).as_secs_f64().min(MAX_FRAME_DT);
         self.last_frame = now;
+
+        self.toasts
+            .tick(ecs, text_renderer, device, queue, dt);
 
         // --- Интерактивный туториал (без паузы) ---
         self.tick_tutorial(ecs, text_renderer, device, queue, input, window_size, dt as f32);
@@ -1237,6 +1244,9 @@ impl Scene for GameScene {
                             0.0,
                         );
                         self.peter_deal_paid = true;
+                        crate::achievements::unlock(
+                            crate::achievements::Achievement::GoodbyePeter,
+                        );
                         self.close_peter_deal(ecs);
                         crate::audio::play("buy");
                     } else {
@@ -1299,6 +1309,9 @@ impl Scene for GameScene {
                                     0.0,
                                 );
                                 ecs.world.write_resource::<ShopOwned>().0.push(name);
+                                crate::achievements::unlock(
+                                    crate::achievements::Achievement::ThanksMark,
+                                );
                                 crate::audio::play("buy");
                                 let items = self.shop_items(ecs);
                                 self.shop.refresh(ecs, text_renderer, device, queue, &items);
@@ -1573,6 +1586,9 @@ impl Scene for GameScene {
                     if income > 0 {
                         let mut money = ecs.world.write_resource::<Money>();
                         money.0 = money.0.saturating_add(income);
+                        crate::achievements::unlock(
+                            crate::achievements::Achievement::SteadyIncome,
+                        );
                     }
                 }
             }

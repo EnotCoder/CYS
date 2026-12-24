@@ -193,6 +193,11 @@ impl Settings {
         self.show_menu_button = false;
     }
 
+    /// Панель видима или ещё проигрывает анимацию закрытия.
+    pub fn is_visible(&self) -> bool {
+        self.open || self.anim.is_active()
+    }
+
     /// Id выбранного пака; None означает ванильные текстуры.
     pub fn texture_pack_id(&self) -> Option<String> {
         self.pack_list

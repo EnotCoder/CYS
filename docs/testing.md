@@ -88,6 +88,10 @@ Before a release, run the game and check:
 - **Settings** button in the main menu (after Play) opens the in-game settings
   without the **Back to menu** button; changing VSync, sound, pack, shader or
   zoom writes `data/settings.json`, and `Escape` returns to the menu;
+- the menu Settings/Mods panels, in-game Settings/Mods modals and Peter's deal
+  panel blur the map/world and lower UI behind them while the panel, text,
+  cursor and achievement toasts stay crisp; resizing the window keeps the
+  blur aligned with the surface;
 - **Awards** button in the main menu opens the achievements window with all five rows and an `N/5` counter; `Escape`, Back or a click outside closes it;
 - creating a world, receiving shopper income, placing the basement, buying from Mark and buying Peter's shop each unlock their achievement once, show a non-blocking top toast, and persist in `data/achievements.json`;
 - loading an old save with a placed basement, owned shop item or paid Peter deal retroactively unlocks the matching achievements;

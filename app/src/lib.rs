@@ -398,6 +398,7 @@ impl App {
             ui_sprites,
         ) = scene.sprites(&self.scene_manager.ecs, bounds);
         let lights = scene.lights(&self.scene_manager.ecs);
+        let ui_blur_z = scene.ui_blur_z();
         self.frame_profiler.record(StageId::Sprites, sprites_start);
 
         // Обновляем количество источников света в Size uniform
@@ -462,6 +463,8 @@ impl App {
             wgpu_app.dynamic_alignment,
             &lights,
             &wgpu_app.light_buffer,
+            Some(&wgpu_app.blur),
+            ui_blur_z,
             Some(&mut self.frame_profiler),
         );
     }
@@ -506,7 +509,7 @@ impl ApplicationHandler for App {
         // выставить заново, иначе он снова станет Fifo.
         let vsync = cys_game::save::SETTINGS.lock().unwrap().vsync;
         wgpu_app.set_vsync(&surface, vsync);
-        wgpu_app.depth_buffer.resize(&wgpu_app.device, size);
+        wgpu_app.resize_targets(size);
 
         self.window = Some(window);
         self.surface = Some(surface);
@@ -695,7 +698,7 @@ impl ApplicationHandler for App {
                         wgpu_app.config.width = new_size.width;
                         wgpu_app.config.height = new_size.height;
                         surface.configure(&wgpu_app.device, &wgpu_app.config);
-                        wgpu_app.depth_buffer.resize(&wgpu_app.device, *new_size);
+                        wgpu_app.resize_targets(*new_size);
                     }
                 }
             }

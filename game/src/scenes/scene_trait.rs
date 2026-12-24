@@ -84,6 +84,11 @@ pub trait Scene {
     fn lights(&self, _ecs: &crate::EcsAdapter) -> Vec<crate::core::buffers::LightData> {
         Vec::new()
     }
+    /// Порог z, ниже которого содержимое кадра размывается под модальным
+    /// окном. None — рисовать кадр как обычно.
+    fn ui_blur_z(&self) -> Option<f32> {
+        None
+    }
     /// Сцена целиком рисует surface сама (вступительная заставка).
     fn uses_custom_render(&self) -> bool {
         false

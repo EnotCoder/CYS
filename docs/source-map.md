@@ -23,6 +23,7 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 ### `gfx` — rendering
 
 - `engine/src/gfx/mod.rs` — graphics module root.
+- `engine/src/gfx/blur.rs` — offscreen separable Gaussian blur for modal background.
 - `engine/src/gfx/buffers.rs` — GPU buffers and sprite vertices.
 - `engine/src/gfx/constants.rs` — render constants, z-layers and gameplay constants (temporarily re-exported through `game::core`).
 - `engine/src/gfx/init.rs` — wgpu and surface initialization.

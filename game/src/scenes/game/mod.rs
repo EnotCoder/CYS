@@ -1805,6 +1805,16 @@ impl Scene for GameScene {
         self.ui_scale
     }
 
+    fn ui_blur_z(&self) -> Option<f32> {
+        if self.settings.is_visible() || self.mods.is_visible() {
+            Some(Z_UI_MODAL_PANEL)
+        } else if self.peter_deal.is_some() {
+            Some(Z_UI_DIALOG_DIM)
+        } else {
+            None
+        }
+    }
+
     fn ui_top_offset(&self) -> f32 {
         self.top_dy
     }

@@ -12,7 +12,10 @@ deliberately boring: one GPU context, two pipelines, three passes.
 - `Size` uniform buffer (world) and `UiUniforms` buffer (UI);
 - one dynamic storage buffer for per-sprite uniforms;
 - light buffer and `DepthBuffer`;
-- both render pipelines and their bind groups.
+- both render pipelines and their bind groups;
+- `BlurResources`: offscreen scene target, two blur ping-pong targets, fullscreen
+  blur pipeline, linear sampler and three uniform buffers (horizontal, vertical,
+  zero-direction composite).
 
 It is created once in `resumed`. On Android `resumed` can fire again after the
 app returns from the background; the context is reused and only the surface is
@@ -81,6 +84,29 @@ when the scene switches back to `menu`.
    are skipped entirely.
 3. **UI** — separate uniforms with `night_factor = 0`, so the HUD is never
    darkened by the day/night cycle.
+
+## Modal background blur
+
+`Scene::ui_blur_z()` returns an optional z threshold. When a template scene
+returns `Some(z)`, `engine/src/gfx/render.rs` splits the frame:
+
+1. map, transparent world layers (excluding the cursor) and UI sprites with
+   `z < threshold` render into `BlurResources::scene` — an offscreen texture in
+   `surface_format` — using the normal pipelines and depth buffer;
+2. `blur.wgsl` runs a fullscreen 9-tap separable Gaussian horizontal pass into
+   `blur_a` and a vertical pass into `blur_b`; a zero-direction pass composites
+   `blur_b` onto the surface;
+3. the cursor, UI sprites with `z >= threshold`, and everything above the
+   threshold render crisp on top.
+
+Menu Settings/Mods use `Z_UI_MODAL_PANEL`, so the modal panel, controls, text
+and achievement toasts stay sharp under the blur. In game, Settings/Mods use
+the same threshold, while Peter's deal panel uses `Z_UI_DIALOG_DIM`, keeping its
+dark dim, panel, buttons and text crisp over the blurred shop. The menu
+Achievements window and all other panels do not blur. Blur targets and depth
+are recreated together by `WgpuApp::resize_targets` on every window resize or
+Android surface resume, and the blur pipeline is independent of custom shader
+packs, so `reload_shader` never touches it.
 
 ## Layers
 

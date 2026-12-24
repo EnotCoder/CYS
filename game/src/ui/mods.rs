@@ -210,6 +210,11 @@ impl Mods {
         self.enabled.clone()
     }
 
+    /// Окно видимо или ещё проигрывает анимацию закрытия.
+    pub fn is_visible(&self) -> bool {
+        self.open || self.anim.is_active()
+    }
+
     fn row_y(index: usize) -> f32 {
         ROW_Y_TOP - index as f32 * ROW_STEP
     }

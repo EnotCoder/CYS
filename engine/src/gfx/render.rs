@@ -61,6 +61,8 @@ pub fn render(
     dynamic_alignment: u64,
     light_data: &[crate::core::buffers::LightData],
     light_buffer: &wgpu::Buffer,
+    blur: Option<&crate::gfx::blur::BlurResources>,
+    ui_blur_z: Option<f32>,
     profiler: Option<&mut FrameProfiler>,
 ) {
     // Получаем текущий кадр поверхности. Suboptimal тоже показываем —
@@ -75,7 +77,7 @@ pub fn render(
         .texture
         .create_view(&wgpu::TextureViewDescriptor::default());
 
-    render_to_view(
+    render_scene(
         &view,
         device,
         queue,
@@ -99,6 +101,8 @@ pub fn render(
         dynamic_alignment,
         light_data,
         light_buffer,
+        blur,
+        ui_blur_z,
         profiler,
     );
 
@@ -134,6 +138,65 @@ pub fn render_to_view(
     light_buffer: &wgpu::Buffer,
     profiler: Option<&mut FrameProfiler>,
 ) {
+    render_scene(
+        view,
+        device,
+        queue,
+        render_pipeline,
+        transparent_pipeline,
+        depth_view,
+        map_sprites,
+        carpet_sprites,
+        light_sprites,
+        decor_sprites,
+        npc_sprites,
+        weather_sprites,
+        cursor_sprites,
+        ui_sprites,
+        size_bind_group,
+        ui_bind_group,
+        sprite_cache,
+        texture_cache,
+        dynamic_uniform_buffer,
+        dynamic_bind_group,
+        dynamic_alignment,
+        light_data,
+        light_buffer,
+        None,
+        None,
+        profiler,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+fn render_scene(
+    view: &wgpu::TextureView,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    render_pipeline: &wgpu::RenderPipeline,
+    transparent_pipeline: &wgpu::RenderPipeline,
+    depth_view: &wgpu::TextureView,
+    map_sprites: &[SpriteRenderData],
+    carpet_sprites: &[SpriteRenderData],
+    light_sprites: &[SpriteRenderData],
+    decor_sprites: &[SpriteRenderData],
+    npc_sprites: &[SpriteRenderData],
+    weather_sprites: &[SpriteRenderData],
+    cursor_sprites: &[SpriteRenderData],
+    ui_sprites: &[SpriteRenderData],
+    size_bind_group: &wgpu::BindGroup,
+    ui_bind_group: &wgpu::BindGroup,
+    sprite_cache: &mut HashMap<u64, Sprite>,
+    texture_cache: &mut HashMap<String, Texture>,
+    dynamic_uniform_buffer: &wgpu::Buffer,
+    dynamic_bind_group: &wgpu::BindGroup,
+    dynamic_alignment: u64,
+    light_data: &[crate::core::buffers::LightData],
+    light_buffer: &wgpu::Buffer,
+    blur: Option<&crate::gfx::blur::BlurResources>,
+    ui_blur_z: Option<f32>,
+    profiler: Option<&mut FrameProfiler>,
+) {
     SCRATCH.with(|cell| {
         let mut scratch = cell.borrow_mut();
         render_scratch(
@@ -160,6 +223,8 @@ pub fn render_to_view(
             dynamic_alignment,
             light_data,
             light_buffer,
+            blur,
+            ui_blur_z,
             &mut scratch,
             profiler,
         )
@@ -191,6 +256,8 @@ fn render_scratch(
     dynamic_alignment: u64,
     light_data: &[crate::core::buffers::LightData],
     light_buffer: &wgpu::Buffer,
+    blur: Option<&crate::gfx::blur::BlurResources>,
+    ui_blur_z: Option<f32>,
     scratch: &mut Scratch,
     mut profiler: Option<&mut FrameProfiler>,
 ) {
@@ -208,51 +275,137 @@ fn render_scratch(
     // Все вызовы render_group делят один буфер, поэтому счётчик сквозной.
     let mut buf_offset: u64 = 0;
 
-    // Слой карты: первый проход, чистит экран и depth buffer (clear=true).
-    render_group(
-        device,
-        queue,
-        render_pipeline,
-        map_sprites,
-        depth_view,
-        sprite_cache,
-        texture_cache,
-        &mut encoder,
-        view,
-        size_bind_group,
-        "map",
-        true,
-        dynamic_uniform_buffer,
-        dynamic_bind_group,
-        dynamic_alignment,
-        &mut buf_offset,
-        &mut scratch.uniforms,
-        profiler.as_deref_mut(),
-    );
+    if let (Some(blur), Some(threshold)) = (blur, ui_blur_z) {
+        // Модальное окно просит размыть всё, что ниже его порога z.
+        // Сцена рисуется в offscreen-таргет, два прохода размывают её,
+        // композит выводится на surface, а верхние слои UI остаются чёткими.
+        let scene_view = blur.scene_view();
 
-    // Прозрачные слои (carpet/light/decor/npc/weather/cursor) объединяем в один массив
-    // (порядок = z-порядок), чтобы рисовать их одним проходом и одним батчем
-    // записи uniform'ов.
-    let transparent_count = carpet_sprites.len()
-        + light_sprites.len()
-        + decor_sprites.len()
-        + npc_sprites.len()
-        + weather_sprites.len()
-        + cursor_sprites.len();
-    if transparent_count > 0 {
-        scratch.transparent.clear();
-        scratch.transparent.reserve(transparent_count);
-        scratch.transparent.extend_from_slice(carpet_sprites);
-        scratch.transparent.extend_from_slice(light_sprites);
-        scratch.transparent.extend_from_slice(decor_sprites);
-        scratch.transparent.extend_from_slice(npc_sprites);
-        scratch.transparent.extend_from_slice(weather_sprites);
-        scratch.transparent.extend_from_slice(cursor_sprites);
+        if map_sprites.is_empty() {
+            {
+                let _clear = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("Blur Scene Clear Pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: scene_view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                        view: depth_view,
+                        depth_ops: Some(wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(crate::core::constants::DEPTH_CLEAR),
+                            store: wgpu::StoreOp::Store,
+                        }),
+                        stencil_ops: None,
+                    }),
+                    occlusion_query_set: None,
+                    timestamp_writes: None,
+                    multiview_mask: None,
+                });
+            }
+        } else {
+            render_group(
+                device,
+                queue,
+                render_pipeline,
+                map_sprites,
+                depth_view,
+                sprite_cache,
+                texture_cache,
+                &mut encoder,
+                scene_view,
+                size_bind_group,
+                "map",
+                true,
+                dynamic_uniform_buffer,
+                dynamic_bind_group,
+                dynamic_alignment,
+                &mut buf_offset,
+                &mut scratch.uniforms,
+                profiler.as_deref_mut(),
+            );
+        }
+
+        // Курсор не размываем: он остаётся чётким поверх blur-композита.
+        let transparent_count = carpet_sprites.len()
+            + light_sprites.len()
+            + decor_sprites.len()
+            + npc_sprites.len()
+            + weather_sprites.len();
+        if transparent_count > 0 {
+            scratch.transparent.clear();
+            scratch.transparent.reserve(transparent_count);
+            scratch.transparent.extend_from_slice(carpet_sprites);
+            scratch.transparent.extend_from_slice(light_sprites);
+            scratch.transparent.extend_from_slice(decor_sprites);
+            scratch.transparent.extend_from_slice(npc_sprites);
+            scratch.transparent.extend_from_slice(weather_sprites);
+            render_group(
+                device,
+                queue,
+                transparent_pipeline,
+                &scratch.transparent,
+                depth_view,
+                sprite_cache,
+                texture_cache,
+                &mut encoder,
+                scene_view,
+                size_bind_group,
+                "transparent",
+                false,
+                dynamic_uniform_buffer,
+                dynamic_bind_group,
+                dynamic_alignment,
+                &mut buf_offset,
+                &mut scratch.uniforms,
+                profiler.as_deref_mut(),
+            );
+        }
+
+        scratch.ui_sorted.clear();
+        scratch.ui_sorted.reserve(ui_sprites.len());
+        scratch.ui_sorted.extend_from_slice(ui_sprites);
+        scratch.ui_sorted.sort_by(|a, b| {
+            a.position[2]
+                .partial_cmp(&b.position[2])
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        let split = scratch
+            .ui_sorted
+            .partition_point(|sprite| sprite.position[2] < threshold);
+
         render_group(
             device,
             queue,
             transparent_pipeline,
-            &scratch.transparent,
+            &scratch.ui_sorted[..split],
+            depth_view,
+            sprite_cache,
+            texture_cache,
+            &mut encoder,
+            scene_view,
+            ui_bind_group,
+            "ui",
+            false,
+            dynamic_uniform_buffer,
+            dynamic_bind_group,
+            dynamic_alignment,
+            &mut buf_offset,
+            &mut scratch.uniforms,
+            profiler.as_deref_mut(),
+        );
+
+        blur.encode_blur_and_composite(&mut encoder, view);
+
+        render_group(
+            device,
+            queue,
+            transparent_pipeline,
+            cursor_sprites,
             depth_view,
             sprite_cache,
             texture_cache,
@@ -268,41 +421,124 @@ fn render_scratch(
             &mut scratch.uniforms,
             profiler.as_deref_mut(),
         );
-    }
 
-    // UI рисуется последним поверх всего (z=3.0), со своим bind group.
-    // Прозрачный пайплайн игнорирует тест глубины (depth = Always), поэтому
-    // порядок отрисовки = порядку в массиве. Сортируем по z по возрастанию,
-    // чтобы «подложки» (z чуть ниже) рисовались раньше текста (z выше) и
-    // не перекрывали его полупрозрачным чёрным.
-    scratch.ui_sorted.clear();
-    scratch.ui_sorted.reserve(ui_sprites.len());
-    scratch.ui_sorted.extend_from_slice(ui_sprites);
-    scratch.ui_sorted.sort_by(|a, b| {
-        a.position[2]
-            .partial_cmp(&b.position[2])
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-    render_group(
-        device,
-        queue,
-        transparent_pipeline,
-        &scratch.ui_sorted,
-        depth_view,
-        sprite_cache,
-        texture_cache,
-        &mut encoder,
-        view,
-        ui_bind_group,
-        "ui",
-        false,
-        dynamic_uniform_buffer,
-        dynamic_bind_group,
-        dynamic_alignment,
-        &mut buf_offset,
-        &mut scratch.uniforms,
-        profiler.as_deref_mut(),
-    );
+        render_group(
+            device,
+            queue,
+            transparent_pipeline,
+            &scratch.ui_sorted[split..],
+            depth_view,
+            sprite_cache,
+            texture_cache,
+            &mut encoder,
+            view,
+            ui_bind_group,
+            "ui",
+            false,
+            dynamic_uniform_buffer,
+            dynamic_bind_group,
+            dynamic_alignment,
+            &mut buf_offset,
+            &mut scratch.uniforms,
+            profiler.as_deref_mut(),
+        );
+    } else {
+        // Слой карты: первый проход, чистит экран и depth buffer (clear=true).
+        render_group(
+            device,
+            queue,
+            render_pipeline,
+            map_sprites,
+            depth_view,
+            sprite_cache,
+            texture_cache,
+            &mut encoder,
+            view,
+            size_bind_group,
+            "map",
+            true,
+            dynamic_uniform_buffer,
+            dynamic_bind_group,
+            dynamic_alignment,
+            &mut buf_offset,
+            &mut scratch.uniforms,
+            profiler.as_deref_mut(),
+        );
+
+        // Прозрачные слои (carpet/light/decor/npc/weather/cursor) объединяем в один массив
+        // (порядок = z-порядок), чтобы рисовать их одним проходом и одним батчем
+        // записи uniform'ов.
+        let transparent_count = carpet_sprites.len()
+            + light_sprites.len()
+            + decor_sprites.len()
+            + npc_sprites.len()
+            + weather_sprites.len()
+            + cursor_sprites.len();
+        if transparent_count > 0 {
+            scratch.transparent.clear();
+            scratch.transparent.reserve(transparent_count);
+            scratch.transparent.extend_from_slice(carpet_sprites);
+            scratch.transparent.extend_from_slice(light_sprites);
+            scratch.transparent.extend_from_slice(decor_sprites);
+            scratch.transparent.extend_from_slice(npc_sprites);
+            scratch.transparent.extend_from_slice(weather_sprites);
+            scratch.transparent.extend_from_slice(cursor_sprites);
+            render_group(
+                device,
+                queue,
+                transparent_pipeline,
+                &scratch.transparent,
+                depth_view,
+                sprite_cache,
+                texture_cache,
+                &mut encoder,
+                view,
+                size_bind_group,
+                "transparent",
+                false,
+                dynamic_uniform_buffer,
+                dynamic_bind_group,
+                dynamic_alignment,
+                &mut buf_offset,
+                &mut scratch.uniforms,
+                profiler.as_deref_mut(),
+            );
+        }
+
+        // UI рисуется последним поверх всего (z=3.0), со своим bind group.
+        // Прозрачный пайплайн игнорирует тест глубины (depth = Always), поэтому
+        // порядок отрисовки = порядку в массиве. Сортируем по z по возрастанию,
+        // чтобы «подложки» (z чуть ниже) рисовались раньше текста (z выше) и
+        // не перекрывали его полупрозрачным чёрным.
+        scratch.ui_sorted.clear();
+        scratch.ui_sorted.reserve(ui_sprites.len());
+        scratch.ui_sorted.extend_from_slice(ui_sprites);
+        scratch.ui_sorted.sort_by(|a, b| {
+            a.position[2]
+                .partial_cmp(&b.position[2])
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+        render_group(
+            device,
+            queue,
+            transparent_pipeline,
+            &scratch.ui_sorted,
+            depth_view,
+            sprite_cache,
+            texture_cache,
+            &mut encoder,
+            view,
+            ui_bind_group,
+            "ui",
+            false,
+            dynamic_uniform_buffer,
+            dynamic_bind_group,
+            dynamic_alignment,
+            &mut buf_offset,
+            &mut scratch.uniforms,
+            profiler.as_deref_mut(),
+        );
+    }
 
     // Отправляем все команды кадра в очередь и показываем результат на экране.
     queue.submit(std::iter::once(encoder.finish()));

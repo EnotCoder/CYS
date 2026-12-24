@@ -202,9 +202,11 @@ completed. See [world-format.md](world-format.md) for the JSON format.
   just left of the panel and bobs gently on a sine wave. Buying adds the name to
   `ShopOwned`; the object then becomes placeable in this world.
 - **Settings** (`Esc`, or the gear icon) pauses gameplay: rent, day/night,
-  shoppers and weather stop. It holds VSync, zoom speed, music, SFX, a
-  **Texture Pack** selector, a **Shader** selector and a **Mods...** button,
-  and writes `data/settings.json` immediately. Pack and shader changes are
+  shoppers and weather stop, and the background is blurred behind the modal
+  panel. It holds VSync, zoom speed, music, SFX, a **Texture Pack** selector,
+  a **Shader** selector and a **Mods...** button, and writes
+  `data/settings.json` immediately. The menu Settings, Mods and in-game Peter
+  deal panels use the same background blur; see [rendering.md](rendering.md). Pack and shader changes are
   applied live; see [texture-packs.md](texture-packs.md) and
   [shaders.md](shaders.md). Mods are enabled in
   [mods.md](mods.md); logic changes apply on the next world entry or restart.

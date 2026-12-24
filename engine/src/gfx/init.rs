@@ -84,6 +84,9 @@ pub struct WgpuApp {
 
     // Буфер света (MAX_LIGHTS источников).
     pub light_buffer: wgpu::Buffer,
+
+    // Ресурсы фонового размытия модальных окон.
+    pub blur: crate::gfx::blur::BlurResources,
 }
 
 impl WgpuApp {
@@ -215,6 +218,12 @@ impl WgpuApp {
 
         let config = surface_config(surface_format, window_size.width, window_size.height);
         surface.configure(&device, &config);
+        let blur = crate::gfx::blur::BlurResources::new(
+            &device,
+            &queue,
+            surface_format,
+            (window_size.width, window_size.height),
+        );
 
         Self {
             instance,
@@ -237,7 +246,15 @@ impl WgpuApp {
             ui_uniform_buffer,
             ui_bind_group,
             light_buffer,
+            blur,
         }
+    }
+
+    /// Recreates resize-dependent GPU targets: depth buffer and blur textures.
+    pub fn resize_targets(&mut self, size: winit::dpi::PhysicalSize<u32>) {
+        self.depth_buffer.resize(&self.device, size);
+        self.blur
+            .resize(&self.device, &self.queue, (size.width, size.height));
     }
 
     /// Включает или выключает вертикальную синхронизацию и сразу

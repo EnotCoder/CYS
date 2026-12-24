@@ -939,6 +939,13 @@ impl Scene for MenuScene {
         false
     }
 
+    fn ui_blur_z(&self) -> Option<f32> {
+        match self.state {
+            MenuState::Settings | MenuState::Mods => Some(Z_UI_MODAL_PANEL),
+            _ => None,
+        }
+    }
+
     fn update(
         &mut self,
         ecs: &mut crate::EcsAdapter,

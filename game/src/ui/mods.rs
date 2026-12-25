@@ -167,9 +167,9 @@ pub struct Mods {
 
 impl Mods {
     pub fn new() -> Self {
-        let mut refresh_button = Button::new(-1.35, BUTTON_Y, 2.4, 0.7, "Refresh");
+        let mut refresh_button = Button::new(-1.35, BUTTON_Y, 2.4, 0.7, crate::i18n::tr("refresh"));
         refresh_button.font_size = 42.0;
-        let mut close_button = Button::new(1.35, BUTTON_Y, 2.4, 0.7, "Close");
+        let mut close_button = Button::new(1.35, BUTTON_Y, 2.4, 0.7, crate::i18n::tr("close"));
         close_button.font_size = 42.0;
         Self {
             open: false,
@@ -223,21 +223,21 @@ impl Mods {
         if let Some(error) = crate::scripts::mods::errors().remove(&info.id) {
             let flat = error.replace('\n', " ");
             let short: String = flat.chars().take(34).collect();
-            return (format!("Error: {short}"), RED);
+            return (format!("{}: {short}", crate::i18n::tr("error")), RED);
         }
         if !info.game_version.is_empty() && info.game_version != env!("CARGO_PKG_VERSION") {
-            return (format!("Needs game {}", info.game_version), GOLD);
+            return (format!("{} {}", crate::i18n::tr("needs_game"), info.game_version), GOLD);
         }
         if !self.enabled.iter().any(|id| id == &info.id) {
-            return ("Disabled".to_string(), GRAY);
+            return (crate::i18n::tr("disabled").to_string(), GRAY);
         }
         if crate::scripts::mods::loaded_ids()
             .iter()
             .any(|id| id == &info.id)
         {
-            ("Loaded".to_string(), GREEN)
+            (crate::i18n::tr("loaded").to_string(), GREEN)
         } else {
-            ("Pending restart".to_string(), GOLD)
+            (crate::i18n::tr("pending_restart").to_string(), GOLD)
         }
     }
 
@@ -313,12 +313,12 @@ impl Mods {
         let conflicts = crate::scripts::mods::conflicts().len();
         if conflicts > 0 {
             (
-                format!("{conflicts} mod conflicts — see console for details"),
+                format!("{}: {} — console", conflicts, if crate::i18n::current()==crate::i18n::Lang::Ru { "конфликтов модов" } else { "mod conflicts" }),
                 GOLD,
             )
         } else {
             (
-                "Logic changes apply after a restart or world re-entry".to_string(),
+                crate::i18n::tr("mods_hint_restart").to_string(),
                 GRAY,
             )
         }
@@ -384,9 +384,12 @@ impl Mods {
         let total = self.mods.len();
         let enabled = self.enabled.len();
         let conflicts = crate::scripts::mods::conflicts().len();
-        let mut text = format!("{total} mods · {enabled} enabled");
+        let mods_word = if crate::i18n::current()==crate::i18n::Lang::Ru { "модов" } else { "mods" };
+        let enabled_word = if crate::i18n::current()==crate::i18n::Lang::Ru { "включено" } else { "enabled" };
+        let mut text = format!("{total} {mods_word} · {enabled} {enabled_word}");
         if conflicts > 0 {
-            text.push_str(&format!(" · {conflicts} conflicts"));
+            let conflicts_word = if crate::i18n::current()==crate::i18n::Lang::Ru { "конфликтов" } else { "conflicts" };
+            text.push_str(&format!(" · {conflicts} {conflicts_word}"));
         }
         let (entity, key) = text_renderer.set_text_z(
             ecs,
@@ -415,14 +418,14 @@ impl Mods {
         queue: &wgpu::Queue,
     ) {
         if self.mods.is_empty() {
-            const TEXT: &str = "No mods found — add a folder with mod.json to assets/mods/";
+            let text = crate::i18n::tr("no_mods_found");
             let (entity, key) = text_renderer.set_text_z(
                 ecs,
                 device,
                 queue,
                 self.empty,
                 self.empty_key,
-                TEXT,
+                text,
                 28.0,
                 0.0,
                 0.0,
@@ -446,9 +449,9 @@ impl Mods {
         queue: &wgpu::Queue,
     ) {
         let tip = if max_scroll(self.mods.len()) > 0 {
-            "Wheel or drag to flip pages · R to refresh"
+            crate::i18n::tr("mods_tip_scroll")
         } else {
-            "R or Refresh rescans the mods folder"
+            crate::i18n::tr("mods_tip_refresh")
         };
         let (entity, key) = text_renderer.set_text_z(
             ecs,

@@ -296,9 +296,9 @@ impl Settings {
             let flat = error.replace('\n', " ");
             let short: String = flat.chars().take(36).collect();
             let text = if flat.chars().count() > 36 {
-                format!("Error: {short}…")
+                format!("{}: {short}…", crate::i18n::tr("error"))
             } else {
-                format!("Error: {flat}")
+                format!("{}: {flat}", crate::i18n::tr("error"))
             };
             return (text, RED);
         }

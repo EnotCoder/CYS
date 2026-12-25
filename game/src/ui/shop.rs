@@ -607,7 +607,7 @@ impl Shop {
             ecs,
             device,
             queue,
-            "Buy item?",
+            crate::i18n::tr("buy_item"),
             48.0,
             0.0,
             1.05,
@@ -616,10 +616,7 @@ impl Shop {
             GOLD,
         );
         ecs.update_transform_z(title, Z_UI_DIALOG_TEXT);
-        let mut display_name = name.replace('_', " ");
-        if let Some(c) = display_name.get_mut(0..1) {
-            c.make_ascii_uppercase();
-        }
+        let display_name = crate::i18n::item_name(name);
         let name_label = tr.add_text(
             ecs,
             device,
@@ -633,7 +630,7 @@ impl Shop {
             WHITE,
         );
         ecs.update_transform_z(name_label, Z_UI_DIALOG_TEXT);
-        let price_text = format!("Price: ${}", price);
+        let price_text = format!("{}: ${}", crate::i18n::tr("price"), price);
         let price_label = tr.add_text(
             ecs,
             device,
@@ -663,7 +660,7 @@ impl Shop {
             ecs,
             device,
             queue,
-            "Buy",
+            crate::i18n::tr("buy"),
             44.0,
             CONFIRM_BUY_X,
             CONFIRM_BTN_Y,
@@ -688,7 +685,7 @@ impl Shop {
             ecs,
             device,
             queue,
-            "Close",
+            crate::i18n::tr("close"),
             44.0,
             CONFIRM_CLOSE_X,
             CONFIRM_BTN_Y,

@@ -25,6 +25,7 @@ pub struct SceneManager {
     // Последний сдвиг верхней группы UI: при его изменении (ресайз окна)
     // строку FPS нужно пересоздать, иначе она останется на старом месте.
     last_top_offset: f32,
+    last_lang: crate::i18n::Lang,
 }
 
 impl SceneManager {
@@ -55,6 +56,7 @@ impl SceneManager {
             last_fps: 0,
             last_clear_count: 0,
             last_top_offset: 0.0,
+            last_lang: crate::i18n::current(),
         }
     }
 
@@ -108,14 +110,17 @@ impl SceneManager {
             .get(&self.current)
             .map_or(0.0, |s| s.ui_top_offset());
         let top_moved = (top_dy - self.last_top_offset).abs() > 1e-4;
-        if !cleared && fps == self.last_fps && !top_moved {
+        let lang = crate::i18n::current();
+        let lang_changed = lang != self.last_lang;
+        if !cleared && fps == self.last_fps && !top_moved && !lang_changed {
             return;
         }
         self.last_clear_count = self.ecs.clear_count;
         self.last_fps = fps;
         self.last_top_offset = top_dy;
+        self.last_lang = lang;
 
-        let fps_text = format!("FPS: {}", fps);
+        let fps_text = format!("{}: {}", crate::i18n::tr("fps"), fps);
 
         // Удаляем старые спрайт и сущность перед вставкой новых
         if let Some(entity) = self.fps_entity.take() {

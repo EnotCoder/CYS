@@ -1493,10 +1493,9 @@ impl Scene for GameScene {
         if let Some((money, price)) = placement_err {
             ecs.world.write_resource::<PlacementError>().0 = None;
             if self.no_money_entity.is_none() {
-                let msg = format!(
-                    "Not enough money: you have {}, but it costs {}",
-                    money, price
-                );
+                let msg = crate::i18n::tr("not_enough_money_detail")
+                    .replacen("{}", &money.to_string(), 1)
+                    .replacen("{}", &price.to_string(), 1);
                 let ent = text_renderer.add_text(
                     ecs,
                     device,
@@ -1523,7 +1522,7 @@ impl Scene for GameScene {
                     ecs,
                     device,
                     queue,
-                    "You don't have this item",
+                    crate::i18n::tr("buy_in_shop"),
                     40.0,
                     0.0,
                     -3.0,
@@ -1675,7 +1674,7 @@ impl Scene for GameScene {
                                 let name = tags
                                     .get(*first)
                                     .map(|t| t.name.clone())
-                                    .unwrap_or("Object".to_string());
+                                    .unwrap_or_else(|| crate::i18n::tr("object").to_string());
                                 return Some((f.food_count, f.max_food, name));
                             }
                         }
@@ -1873,17 +1872,17 @@ impl GameScene {
         let panel = ecs.add_ui_sized(0.0, 0.0, 7.2, 3.8, "assets/tex/ui/confirm_panel.png", device, queue);
         ecs.update_transform_z(panel, Z_UI_DIALOG);
 
-        let title = tr.add_text(ecs, device, queue, "Peter's deal", 48.0, 0.0, 1.25, 4.5, 2.0, GOLD);
+        let title = tr.add_text(ecs, device, queue, crate::i18n::tr("peter_deal_title"), 48.0, 0.0, 1.25, 4.5, 2.0, GOLD);
         ecs.update_transform_z(title, Z_UI_DIALOG_TEXT);
         let body = tr.add_text(
             ecs, device, queue,
-            "I'll close my shop if you pay me $300.",
+            crate::i18n::tr("peter_deal_body"),
             30.0, 0.0, 0.45, 6.2, 1.4, WHITE,
         );
         ecs.update_transform_z(body, Z_UI_DIALOG_TEXT);
         let price = tr.add_text(
             ecs, device, queue,
-            "Pay $300? Half of shoppers go to me until then.",
+            crate::i18n::tr("peter_deal_hint"),
             26.0, 0.0, -0.05, 6.4, 1.2, GRAY,
         );
         ecs.update_transform_z(price, Z_UI_DIALOG_TEXT);
@@ -1891,13 +1890,13 @@ impl GameScene {
         let buy_bg = ecs.add_ui_sized(-1.5, -1.2, 2.2, 0.8, "assets/tex/dev_tools/black.png", device, queue);
         ecs.update_sprite_alpha(buy_bg, 0.9);
         ecs.update_transform_z(buy_bg, Z_UI_DIALOG);
-        let buy_label = tr.add_text(ecs, device, queue, "Pay $300", 38.0, -1.5, -1.2, 1.8, 1.4, GREEN);
+        let buy_label = tr.add_text(ecs, device, queue, crate::i18n::tr("pay_300"), 38.0, -1.5, -1.2, 1.8, 1.4, GREEN);
         ecs.update_transform_z(buy_label, Z_UI_DIALOG_TEXT);
 
         let close_bg = ecs.add_ui_sized(1.5, -1.2, 2.2, 0.8, "assets/tex/dev_tools/black.png", device, queue);
         ecs.update_sprite_alpha(close_bg, 0.9);
         ecs.update_transform_z(close_bg, Z_UI_DIALOG);
-        let close_label = tr.add_text(ecs, device, queue, "No", 38.0, 1.5, -1.2, 1.2, 1.4, WHITE);
+        let close_label = tr.add_text(ecs, device, queue, crate::i18n::tr("no"), 38.0, 1.5, -1.2, 1.2, 1.4, WHITE);
         ecs.update_transform_z(close_label, Z_UI_DIALOG_TEXT);
 
         self.peter_deal = Some(PeterDealDialog {

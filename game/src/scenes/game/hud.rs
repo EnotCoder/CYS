@@ -43,6 +43,7 @@ pub struct GameHud {
     time_key: Option<u64>,
     current_time_string: String,
     time_update_timer: f64,
+    last_lang: crate::i18n::Lang,
     // Тултип над ячейкой инвентаря (имя предмета + подложка)
     slot_tooltip_text: Option<specs::Entity>,
     slot_tooltip_text_key: Option<u64>,
@@ -91,6 +92,7 @@ impl GameHud {
             time_key: None,
             current_time_string: String::new(),
             time_update_timer: 1.0,
+            last_lang: crate::i18n::current(),
             slot_tooltip_text: None,
             slot_tooltip_text_key: None,
             slot_tooltip_bg: None,
@@ -134,6 +136,7 @@ impl GameHud {
         self.time_key = None;
         self.current_time_string.clear();
         self.time_update_timer = 1.0;
+        self.last_lang = crate::i18n::current();
         self.slot_tooltip_text = None;
         self.slot_tooltip_text_key = None;
         self.slot_tooltip_bg = None;
@@ -246,6 +249,7 @@ impl GameHud {
     ) {
         match hovered {
             Some((food, max, name)) => {
+                let name = crate::i18n::item_name(&name);
                 let text = format!("{}: {}/{}", name, food, max);
                 let handle = text_renderer.set_text_fit_z(
                     ecs,
@@ -309,10 +313,12 @@ impl GameHud {
         total_food: i32,
         money: i32,
     ) {
-        if total_food != self.current_total_food {
+        let lang = crate::i18n::current();
+        let lang_changed = lang != self.last_lang;
+        if total_food != self.current_total_food || lang_changed {
             self.current_total_food = total_food;
             self.food_pulse = UI_PULSE_SECS;
-            let text = format!("Food: {}", total_food);
+            let text = format!("{}: {}", crate::i18n::tr("food"), total_food);
             let (entity, key) = text_renderer.set_text(
                 ecs,
                 device,
@@ -330,10 +336,10 @@ impl GameHud {
             self.total_food_text = entity;
             self.total_food_key = key;
         }
-        if money != self.current_money {
+        if money != self.current_money || lang_changed {
             self.current_money = money;
             self.money_pulse = UI_PULSE_SECS;
-            let text = format!("Money: {}", money);
+            let text = format!("{}: {}", crate::i18n::tr("money"), money);
             let (entity, key) = text_renderer.set_text(
                 ecs,
                 device,
@@ -391,10 +397,12 @@ impl GameHud {
         dt: f64,
     ) {
         self.time_update_timer += dt;
-        if time_str != self.current_time_string && self.time_update_timer >= 1.0 {
+        let lang = crate::i18n::current();
+        let lang_changed = lang != self.last_lang;
+        if (time_str != self.current_time_string || lang_changed) && (self.time_update_timer >= 1.0 || lang_changed) {
             self.time_update_timer = 0.0;
             self.current_time_string = time_str.to_string();
-            let text = format!("Time: {}", time_str);
+            let text = format!("{}: {}", crate::i18n::tr("time"), time_str);
             let (entity, key) = text_renderer.set_text(
                 ecs,
                 device,
@@ -411,6 +419,7 @@ impl GameHud {
             );
             self.time_text = entity;
             self.time_key = key;
+            self.last_lang = lang;
         }
     }
 
@@ -427,7 +436,7 @@ impl GameHud {
     ) {
         match tooltip {
             Some((name, price, tx, ty)) => {
-                let display_name = name.replace('_', " ");
+                let display_name = crate::i18n::item_name(&name);
                 // Имя объекта + его цена в одной строке (многострочность не поддерживается).
                 let label = format!("{} — {}", display_name, price);
                 let char_w = 0.14;

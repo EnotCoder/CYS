@@ -439,7 +439,7 @@ impl Console {
             "food" => {
                 let mut food = ecs.world.write_resource::<crate::ecs::components::TotalFood>();
                 food.0 = food.0.saturating_add(amount);
-                self.print(format!("food + {}", amount));
+                self.print(format!("{} + {}", crate::i18n::tr("food").to_lowercase(), amount));
             }
             other => {
                 self.print(format!("can give only: food, money (got {})", other));

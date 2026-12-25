@@ -1866,7 +1866,8 @@ impl MenuScene {
         name: &str,
     ) -> SceneAction {
         let name = name.trim();
-        let name = if name.is_empty() { "World" } else { name };
+        let default_name = crate::i18n::tr("default_world_name");
+        let name = if name.is_empty() { default_name } else { name };
         let meta = create_world_with_name(name);
         crate::achievements::unlock(crate::achievements::Achievement::HelloWorld);
         TEXT_INPUT.set_active(false);

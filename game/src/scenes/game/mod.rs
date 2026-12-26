@@ -1883,7 +1883,7 @@ impl GameScene {
         let price = tr.add_text(
             ecs, device, queue,
             crate::i18n::tr("peter_deal_hint"),
-            26.0, 0.0, -0.05, 6.4, 1.2, GRAY,
+            40.0, 0.0, -0.05, 6.4, 1.2, WHITE,
         );
         ecs.update_transform_z(price, Z_UI_DIALOG_TEXT);
 

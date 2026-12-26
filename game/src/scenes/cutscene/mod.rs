@@ -22,7 +22,7 @@ use self::{
 };
 
 const SKIP_HINT: &str = "Any key to skip";
-const SKIP_HINT_FONT_PX: f32 = 14.0;
+const SKIP_HINT_FONT_PX: f32 = 40.0;
 const SKIP_HINT_COLOR: [u8; 3] = [186, 196, 214];
 const SKIP_HINT_DELAY: f32 = 0.45;
 // Минимальное время показа: на телефоне касание/свайп, которым закрыли

@@ -1692,37 +1692,21 @@ fn balance_config_defaults_are_internally_consistent() {
 
     let cfg = BalanceConfig::default();
 
-    // Порядок фаз суток: день -> закат -> ночь -> рассвет -> снова день.
-    // Нарушение этого порядка (например в config.lua) ломает DayNightCycle:
-    // ветки перекрываются и затенение прыгает.
+    // Порядок фаз суток: рассвет -> день -> закат -> ночь (через полночь).
+    // День начинается в 04:00, ночь — в 18:00; переход длится 1 игровой час.
+    assert_eq!(cfg.day_start_secs, cfg.day_cycle_secs * 4.0 / 24.0);
+    assert_eq!(cfg.night_start_secs, cfg.day_cycle_secs * 18.0 / 24.0);
     assert!(
-        cfg.day_secs > 0.0,
-        "день не может быть нулевой длительности"
-    );
-    assert!(
-        cfg.day_secs <= cfg.night_start_secs,
-        "ночь не может начаться раньше конца дня ({day} > {night_start})",
-        day = cfg.day_secs,
-        night_start = cfg.night_start_secs
-    );
-    assert!(
-        cfg.night_start_secs <= cfg.night_secs,
-        "рассвет не может начаться раньше конца ночи ({night_start} > {night})",
-        night_start = cfg.night_start_secs,
-        night = cfg.night_secs
-    );
-    // Рассвет обязан успеть закончиться до конца цикла, иначе factor()
-    // вернёт отрицательное затенение (1 - (cycle - night)/fade < 0).
-    assert!(
-        cfg.night_secs + cfg.fade_secs <= cfg.day_cycle_secs,
-        "рассвет ({night}+{fade}) не помещается в цикл {cycle} — затенение уйдёт в минус",
-        night = cfg.night_secs,
+        cfg.fade_secs > 0.0 && cfg.fade_secs <= cfg.day_start_secs,
+        "рассвет ({fade}) не помещается до начала дня ({day_start})",
         fade = cfg.fade_secs,
-        cycle = cfg.day_cycle_secs
+        day_start = cfg.day_start_secs
     );
+    let day_len = (cfg.night_start_secs - cfg.day_start_secs).rem_euclid(cfg.day_cycle_secs);
     assert!(
-        cfg.fade_secs > 0.0,
-        "нулевая длительность перехода даёт деление на ноль"
+        cfg.fade_secs <= cfg.day_cycle_secs - day_len,
+        "закат ({fade}) не помещается до начала ночи",
+        fade = cfg.fade_secs
     );
 
     // Пороги текстур ящика: по порядку, иначе средний ящик никогда не рисуется.

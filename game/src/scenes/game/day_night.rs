@@ -7,9 +7,14 @@ use crate::scripts::config::BalanceConfig;
 //  DayNightCycle — цикл день/ночь
 // ========================================================================
 //  Считает прошедшее время и возвращает коэффициент затенения сцены (0 — день,
-//  1 — ночь) с плавными переходами на рассвете и закате. Длительности фаз
-//  берутся из BalanceConfig. Этот коэффициент подаётся в шейдер в
-//  GameScene::night_factor() и затемняет картинку.
+//  1 — ночь) с плавными переходами на рассвете и закате. Границы фаз задаются
+//  в BalanceConfig в секундах от полуночи и могут переходить через 00:00
+//  (в дефолтах день 04:00–18:00, ночь 18:00–04:00). Этот коэффициент подаётся
+//  в шейдер в GameScene::night_factor() и затемняет картинку.
+
+/// Стартовое время при входе в игру и при сбросе дня.
+const START_HOURS: u8 = 8;
+const START_MINUTES: u8 = 0;
 
 pub struct DayNightCycle {
     elapsed: f64,
@@ -20,9 +25,10 @@ impl DayNightCycle {
         Self { elapsed: 0.0 }
     }
 
-    /// Сброс цикла (новый заход в сцену)
-    pub fn reset(&mut self) {
+    /// Сброс цикла к стартовому времени 08:00 (новый заход в сцену)
+    pub fn reset(&mut self, config: &BalanceConfig) {
         self.elapsed = 0.0;
+        self.set_time(START_HOURS, START_MINUTES, config);
     }
 
     /// Накапливает игровое время
@@ -42,21 +48,31 @@ impl DayNightCycle {
     }
 
     /// Коэффициент затенения 0..1 в текущий момент времени.
-    /// В течение дня — 0, ночью — 1, между ними — линейный плавный переход.
+    /// День — от `day_start_secs` до `night_start_secs`, ночь — остаток цикла;
+    /// за `fade_secs` до каждой границы фазы проходит линейный переход.
     pub fn factor(&self, config: &BalanceConfig) -> f32 {
-        let cycle_sec = self.elapsed % config.day_cycle_secs;
-        let fade = config.fade_secs;
-        if cycle_sec < config.day_secs {
+        let cycle = config.day_cycle_secs;
+        if cycle <= 0.0 {
+            return 0.0;
+        }
+        let fade = config.fade_secs.clamp(1e-6, cycle);
+        let day_start = config.day_start_secs.rem_euclid(cycle);
+        let night_start = config.night_start_secs.rem_euclid(cycle);
+        let day_len = (night_start - day_start).rem_euclid(cycle);
+        let phase = (self.elapsed - day_start).rem_euclid(cycle);
+
+        let value = if phase < day_len - fade {
             0.0
-        } else if cycle_sec < config.night_start_secs {
-            // Закат: плавно светлеет к полной ночи
-            ((cycle_sec - config.day_secs) / fade) as f32
-        } else if cycle_sec < config.night_secs {
+        } else if phase < day_len {
+            // Закат: плавно темнеет к полной ночи к night_start_secs
+            (phase - (day_len - fade)) / fade
+        } else if phase < cycle - fade {
             1.0
         } else {
-            // Рассвет: плавно возвращается к дню
-            (1.0 - (cycle_sec - config.night_secs) / fade) as f32
-        }
+            // Рассвет: плавно светлеет к дню к day_start_secs
+            1.0 - (phase - (cycle - fade)) / fade
+        };
+        value.clamp(0.0, 1.0) as f32
     }
 
     /// Подвал всегда тёмный, независимо от времени суток на улице.

@@ -339,25 +339,28 @@ fn day_night_factor_is_bounded_and_continuous() {
         c.tick(t);
         c.factor(&cfg)
     };
+    let hour = |h: f64| cfg.day_cycle_secs * h / 24.0;
 
-    assert_eq!(at(0.0), 0.0);
-    assert_eq!(at(cfg.day_secs * 0.5), 0.0);
-    assert_eq!(at((cfg.night_start_secs + cfg.night_secs) * 0.5), 1.0);
-    assert_eq!(at(cfg.night_start_secs), 1.0);
-    assert_eq!(at(cfg.night_secs), 1.0);
+    // День 04:00–18:00, ночь 18:00–04:00 (через полночь).
+    assert_eq!(at(hour(0.0)), 1.0);
+    assert_eq!(at(hour(2.0)), 1.0);
+    assert_eq!(at(hour(4.0)), 0.0);
+    assert_eq!(at(hour(12.0)), 0.0);
+    assert_eq!(at(hour(17.0)), 0.0);
+    assert_eq!(at(hour(18.0)), 1.0);
+    assert_eq!(at(hour(23.0)), 1.0);
 
-    // Закат/рассвет идут линейно через fade_secs.
-    let mid_sunset = cfg.day_secs + cfg.fade_secs * 0.5;
-    assert!((at(mid_sunset) - 0.5).abs() < 1e-5);
-    let mid_dawn = cfg.night_secs + cfg.fade_secs * 0.5;
-    assert!((at(mid_dawn) - 0.5).abs() < 1e-5);
+    // Закат 17:00–18:00 и рассвет 03:00–04:00 идут линейно.
+    assert!((at(hour(17.5)) - 0.5).abs() < 1e-5);
+    assert!((at(hour(3.5)) - 0.5).abs() < 1e-5);
 
     // На границах фаз нет скачков.
     let eps = 1e-6;
     for boundary in [
-        cfg.day_secs,
-        cfg.night_start_secs,
-        cfg.night_secs,
+        hour(3.0),
+        hour(4.0),
+        hour(17.0),
+        hour(18.0),
         cfg.day_cycle_secs,
     ] {
         let before = at(boundary - eps);
@@ -376,16 +379,38 @@ fn day_night_factor_is_bounded_and_continuous() {
 }
 
 #[test]
+fn day_night_is_night_matches_evening_and_morning_hours() {
+    use crate::scenes::game::day_night::DayNightCycle;
+
+    let cfg = BalanceConfig::default();
+    let hour = |h: f64| cfg.day_cycle_secs * h / 24.0;
+    let at = |h: f64| {
+        let mut c = DayNightCycle::new();
+        c.tick(hour(h));
+        c.is_night(&cfg)
+    };
+
+    assert!(at(0.0));
+    assert!(at(3.0));
+    assert!(!at(3.5));
+    assert!(!at(4.0));
+    assert!(!at(12.0));
+    assert!(!at(17.0));
+    assert!(at(18.0));
+    assert!(at(23.0));
+}
+
+#[test]
 fn basement_is_always_dark() {
     use crate::scenes::game::day_night::DayNightCycle;
 
     let cfg = BalanceConfig::default();
     let mut cycle = DayNightCycle::new();
-    assert_eq!(cycle.factor(&cfg), 0.0);
-    assert_eq!(cycle.factor_for_level(&cfg, 0), 0.0);
+    assert_eq!(cycle.factor(&cfg), 1.0);
+    assert_eq!(cycle.factor_for_level(&cfg, 0), 1.0);
     assert_eq!(cycle.factor_for_level(&cfg, -1), 1.0);
 
-    cycle.tick(cfg.day_secs * 0.5);
+    cycle.tick(cfg.day_cycle_secs * 0.5);
     assert_eq!(cycle.factor_for_level(&cfg, 0), 0.0);
     assert_eq!(cycle.factor_for_level(&cfg, -1), 1.0);
 }
@@ -401,18 +426,30 @@ fn day_night_time_string_wraps_every_cycle() {
         c
     };
 
-    assert_eq!(at(0.0).time_string(&cfg), "T:  00:00");
-    assert_eq!(at(cfg.day_cycle_secs * 0.25).time_string(&cfg), "T:  06:00");
-    assert_eq!(at(cfg.day_cycle_secs * 0.5).time_string(&cfg), "T:  12:00");
-    assert_eq!(at(cfg.day_cycle_secs * 0.75).time_string(&cfg), "T:  18:00");
+    assert_eq!(at(0.0).time_string(&cfg), "00:00");
+    assert_eq!(at(cfg.day_cycle_secs * 0.25).time_string(&cfg), "06:00");
+    assert_eq!(at(cfg.day_cycle_secs * 0.5).time_string(&cfg), "12:00");
+    assert_eq!(at(cfg.day_cycle_secs * 0.75).time_string(&cfg), "18:00");
     assert_eq!(
         at(cfg.day_cycle_secs * 2.25).time_string(&cfg),
         at(cfg.day_cycle_secs * 0.25).time_string(&cfg)
     );
 
     let mut c = at(100.0);
-    c.reset();
-    assert_eq!(c.time_string(&cfg), "T:  00:00");
+    c.reset(&cfg);
+    assert_eq!(c.time_string(&cfg), "08:00");
+    assert_eq!(c.factor(&cfg), 0.0);
+}
+
+#[test]
+fn day_night_reset_starts_at_eight_am() {
+    use crate::scenes::game::day_night::DayNightCycle;
+
+    let cfg = BalanceConfig::default();
+    let mut c = DayNightCycle::new();
+    c.reset(&cfg);
+    assert_eq!(c.time_string(&cfg), "08:00");
+    assert!(!c.is_night(&cfg));
 }
 
 #[test]
@@ -424,24 +461,22 @@ fn day_night_set_time_moves_clock_within_cycle() {
     c.tick(cfg.day_cycle_secs * 2.5);
 
     c.set_time(6, 30, &cfg);
-    assert_eq!(c.time_string(&cfg), "T:  06:30");
+    assert_eq!(c.time_string(&cfg), "06:30");
 
     c.set_time(23, 59, &cfg);
-    assert_eq!(c.time_string(&cfg), "T:  23:59");
+    assert_eq!(c.time_string(&cfg), "23:59");
 
     c.set_time(0, 0, &cfg);
-    assert_eq!(c.time_string(&cfg), "T:  00:00");
+    assert_eq!(c.time_string(&cfg), "00:00");
 }
 
 #[test]
 fn balance_defaults_are_sane() {
     let cfg = BalanceConfig::default();
-    assert!(cfg.day_secs < cfg.night_start_secs);
-    assert!(cfg.night_start_secs < cfg.night_secs);
-    assert!(cfg.night_secs < cfg.day_cycle_secs);
-    assert!(cfg.fade_secs > 0.0);
-    assert!(cfg.day_secs + cfg.fade_secs <= cfg.night_start_secs + 1e-9);
-    assert!(cfg.night_secs + cfg.fade_secs <= cfg.day_cycle_secs + 1e-9);
+    assert!(cfg.day_cycle_secs > 0.0);
+    assert_eq!(cfg.day_start_secs, cfg.day_cycle_secs * 4.0 / 24.0);
+    assert_eq!(cfg.night_start_secs, cfg.day_cycle_secs * 18.0 / 24.0);
+    assert_eq!(cfg.fade_secs, cfg.day_cycle_secs / 24.0);
     assert!(cfg.rent_interval_secs > 0.0);
     assert!(cfg.rent_amount > 0);
     assert!(cfg.start_money >= 0);
@@ -503,12 +538,11 @@ fn balance_config_publishes_every_field_to_lua() {
         cfg.food_regen_amount as i64
     );
     assert_eq!(t.get::<f64>("day_cycle_secs").unwrap(), cfg.day_cycle_secs);
-    assert_eq!(t.get::<f64>("day_secs").unwrap(), cfg.day_secs);
+    assert_eq!(t.get::<f64>("day_start_secs").unwrap(), cfg.day_start_secs);
     assert_eq!(
         t.get::<f64>("night_start_secs").unwrap(),
         cfg.night_start_secs
     );
-    assert_eq!(t.get::<f64>("night_secs").unwrap(), cfg.night_secs);
     assert_eq!(t.get::<f64>("fade_secs").unwrap(), cfg.fade_secs);
     assert_eq!(t.get::<f64>("npc_speed").unwrap(), cfg.npc_speed as f64);
     assert_eq!(

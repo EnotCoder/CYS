@@ -1,8 +1,7 @@
 mod.log("Long Day loaded")
 mod.set_balance("day_cycle_secs", 432)
-mod.set_balance("day_secs", 198)
-mod.set_balance("night_start_secs", 216)
-mod.set_balance("night_secs", 414)
+mod.set_balance("day_start_secs", 54)
+mod.set_balance("night_start_secs", 324)
 mod.set_balance("fade_secs", 18)
 
 mod.on("day_start", function(data, dt)

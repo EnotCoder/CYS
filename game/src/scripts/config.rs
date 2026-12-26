@@ -25,9 +25,8 @@ pub struct BalanceConfig {
     pub food_regen_amount: i32,
     // === Цикл день/ночь ===
     pub day_cycle_secs: f64,
-    pub day_secs: f64,
+    pub day_start_secs: f64,
     pub night_start_secs: f64,
-    pub night_secs: f64,
     pub fade_secs: f64,
     // === Движение/анимация NPC ===
     pub npc_speed: f32,
@@ -145,9 +144,8 @@ impl BalanceConfig {
         cfg.food_regen_amount =
             get_i64(get("food_regen_amount"), cfg.food_regen_amount as i64) as i32;
         cfg.day_cycle_secs = get_f64(get("day_cycle_secs"), cfg.day_cycle_secs);
-        cfg.day_secs = get_f64(get("day_secs"), cfg.day_secs);
+        cfg.day_start_secs = get_f64(get("day_start_secs"), cfg.day_start_secs);
         cfg.night_start_secs = get_f64(get("night_start_secs"), cfg.night_start_secs);
-        cfg.night_secs = get_f64(get("night_secs"), cfg.night_secs);
         cfg.fade_secs = get_f64(get("fade_secs"), cfg.fade_secs);
         cfg.npc_speed = get_f64(get("npc_speed"), cfg.npc_speed as f64) as f32;
         cfg.npc_speed_jitter =
@@ -226,9 +224,8 @@ impl BalanceConfig {
         t.set("food_regen_tick", self.food_regen_tick)?;
         t.set("food_regen_amount", self.food_regen_amount)?;
         t.set("day_cycle_secs", self.day_cycle_secs)?;
-        t.set("day_secs", self.day_secs)?;
+        t.set("day_start_secs", self.day_start_secs)?;
         t.set("night_start_secs", self.night_start_secs)?;
-        t.set("night_secs", self.night_secs)?;
         t.set("fade_secs", self.fade_secs)?;
         t.set("npc_speed", self.npc_speed)?;
         t.set("npc_speed_jitter", self.npc_speed_jitter)?;
@@ -320,9 +317,8 @@ impl Default for BalanceConfig {
             food_regen_tick: 1.0,
             food_regen_amount: 1,
             day_cycle_secs: 288.0,
-            day_secs: 132.0,
-            night_start_secs: 144.0,
-            night_secs: 276.0,
+            day_start_secs: 48.0,
+            night_start_secs: 216.0,
             fade_secs: 12.0,
             npc_speed: 3.0,
             npc_speed_jitter: 0.15,

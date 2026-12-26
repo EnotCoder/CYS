@@ -131,10 +131,12 @@ version runs. Both read the same `CONFIG` values.
 
 ## Day, night and weather
 
-`DayNightCycle` runs a `day_cycle_secs` loop: day until `day_secs`, a fade to
-night at `night_start_secs`, night until `night_secs`, then dawn over
-`fade_secs`. `factor()` returns 0..1 dimming for the shader; `time_string()`
-shows the in-game clock. The basement ignores the clock:
+`DayNightCycle` runs a `day_cycle_secs` loop (24 in-game hours; by default
+1 real second = 5 in-game minutes). Day lasts from `day_start_secs` (04:00) to
+`night_start_secs` (18:00), night from 18:00 to 04:00 across midnight. A fade of
+`fade_secs` (1 in-game hour by default) darkens the scene before 18:00 and
+brightens it before 04:00. `factor()` returns 0..1 dimming for the shader;
+`time_string()` shows the in-game clock; a new game starts at 08:00. The basement ignores the clock:
 `factor_for_level()` returns `1.0` there, so it is always dark.
 
 The fixed power plant east of the shop toggles the building's power on click.

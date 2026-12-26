@@ -163,6 +163,9 @@ struct PeterDealDialog {
 impl GameScene {
     pub fn new() -> Self {
         let config = crate::scripts::config::BalanceConfig::load();
+        let mut day_night = DayNightCycle::new();
+        day_night.reset(&config);
+        let was_night = day_night.is_night(&config);
         GameScene {
             loaded: false,
             loading: false,
@@ -202,8 +205,8 @@ impl GameScene {
             hud: GameHud::new(),
             shoppers: ShopperManager::new(),
             background_shop: background::BackgroundShop::new(),
-            day_night: DayNightCycle::new(),
-            was_night: false,
+            day_night,
+            was_night,
             food_pulses: Vec::new(),
             rent_timer: 0.0,
             bankrupt: false,
@@ -743,8 +746,8 @@ impl Scene for GameScene {
         self.hud.reset(ecs);
         self.shoppers.clear();
         self.background_shop.reset();
-        self.day_night.reset();
-        self.was_night = false;
+        self.day_night.reset(&self.config);
+        self.was_night = self.day_night.is_night(&self.config);
         self.food_pulses.clear();
         ecs.world.write_resource::<TotalFood>().0 = 0;
         ecs.world.write_resource::<BusyCassas>().0.clear();

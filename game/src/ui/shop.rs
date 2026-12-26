@@ -655,7 +655,7 @@ impl Shop {
             queue,
         );
         ecs.update_sprite_alpha(buy_bg, 0.9);
-        ecs.update_transform_z(buy_bg, Z_UI_DIALOG);
+        ecs.update_transform_z(buy_bg, Z_UI_DIALOG + 0.0004);
         let buy_label = tr.add_text(
             ecs,
             device,
@@ -680,7 +680,7 @@ impl Shop {
             queue,
         );
         ecs.update_sprite_alpha(close_bg, 0.9);
-        ecs.update_transform_z(close_bg, Z_UI_DIALOG);
+        ecs.update_transform_z(close_bg, Z_UI_DIALOG + 0.0004);
         let close_label = tr.add_text(
             ecs,
             device,

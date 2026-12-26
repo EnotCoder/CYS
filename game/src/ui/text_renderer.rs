@@ -9,6 +9,10 @@ use std::sync::Arc;
 
 pub use cys_engine::text::{FitResult, Outline, PX_TO_WORLD};
 
+pub fn nl(text: &str) -> String {
+    text.replace("\\n", "\n")
+}
+
 /// A label already shrunk and wrapped to its box.
 #[derive(Debug, Clone)]
 pub struct FittedLabel {

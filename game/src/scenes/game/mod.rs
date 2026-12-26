@@ -1889,13 +1889,13 @@ impl GameScene {
 
         let buy_bg = ecs.add_ui_sized(-1.5, -1.2, 2.2, 0.8, "assets/tex/dev_tools/black.png", device, queue);
         ecs.update_sprite_alpha(buy_bg, 0.9);
-        ecs.update_transform_z(buy_bg, Z_UI_DIALOG);
+        ecs.update_transform_z(buy_bg, Z_UI_DIALOG + 0.0004);
         let buy_label = tr.add_text(ecs, device, queue, crate::i18n::tr("pay_300"), 38.0, -1.5, -1.2, 1.8, 1.4, GREEN);
         ecs.update_transform_z(buy_label, Z_UI_DIALOG_TEXT);
 
         let close_bg = ecs.add_ui_sized(1.5, -1.2, 2.2, 0.8, "assets/tex/dev_tools/black.png", device, queue);
         ecs.update_sprite_alpha(close_bg, 0.9);
-        ecs.update_transform_z(close_bg, Z_UI_DIALOG);
+        ecs.update_transform_z(close_bg, Z_UI_DIALOG + 0.0004);
         let close_label = tr.add_text(ecs, device, queue, crate::i18n::tr("no"), 38.0, 1.5, -1.2, 1.2, 1.4, WHITE);
         ecs.update_transform_z(close_label, Z_UI_DIALOG_TEXT);
 

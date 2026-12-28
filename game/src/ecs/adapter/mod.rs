@@ -286,8 +286,7 @@ impl EcsAdapter {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
     ) -> specs::Entity {
-        // Уникальное имя: путь + размер — совпадает с ключом кэша спрайтов.
-        let unique = format!("{}@{:.2}x{:.2}", texture_path, width, height);
+        let unique = cys_engine::Sprite::sized_path(texture_path, width, height);
 
         let entity = crate::ecs::factory::create_sprite(
             &mut self.world,
@@ -301,10 +300,44 @@ impl EcsAdapter {
             1.0,
         );
 
-        // Готовим quad нужного размера и кладём в кэш по тому же имени.
         let tex = crate::Texture::from_path(device, queue, texture_path, "ui_sized");
         let sprite = crate::Sprite::from_texture(device, &tex, &unique, width, height);
 
+        let key = util::sprite_cache_key("ui", &unique, [0, 0], [1, 1], 1.0);
+        self.sprite_cache.insert(key, sprite);
+
+        entity
+    }
+
+    pub fn add_ui_solid(
+        &mut self,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        rgba: [u8; 4],
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+    ) -> specs::Entity {
+        let unique = format!(
+            "__solid__{:02x}{:02x}{:02x}{:02x}@{:.2}x{:.2}",
+            rgba[0], rgba[1], rgba[2], rgba[3], width, height
+        );
+
+        let entity = crate::ecs::factory::create_sprite(
+            &mut self.world,
+            x,
+            y,
+            Z_UI,
+            &unique,
+            [0, 0],
+            [1, 1],
+            1.0,
+            1.0,
+        );
+
+        let tex = crate::Texture::solid_color(device, queue, rgba, "ui_solid");
+        let sprite = crate::Sprite::from_texture(device, &tex, &unique, width, height);
         let key = util::sprite_cache_key("ui", &unique, [0, 0], [1, 1], 1.0);
         self.sprite_cache.insert(key, sprite);
 

@@ -38,6 +38,45 @@ pub fn ease_out_back(t: f32) -> f32 {
     1.0 + C3 * (t - 1.0).powi(3) + C1 * (t - 1.0).powi(2)
 }
 
+pub fn lerp(a: f32, b: f32, t: f32) -> f32 {
+    a + (b - a) * t
+}
+
+pub fn clamp01(t: f32) -> f32 {
+    t.clamp(0.0, 1.0)
+}
+
+pub fn approach(current: f32, target: f32, delta: f32) -> f32 {
+    if (target - current).abs() <= delta {
+        target
+    } else if target > current {
+        current + delta
+    } else {
+        current - delta
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rect {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Rect {
+    pub fn from_center(x: f32, y: f32, w: f32, h: f32) -> Self {
+        Self { x, y, w, h }
+    }
+
+    pub fn contains(&self, px: f32, py: f32) -> bool {
+        (px - self.x).abs() <= self.w * 0.5 && (py - self.y).abs() <= self.h * 0.5
+    }
+
+    pub fn half_w(&self) -> f32 { self.w * 0.5 }
+    pub fn half_h(&self) -> f32 { self.h * 0.5 }
+}
+
 // Равномерное число в [0,1): простая замена rand без внешних крейтов.
 pub fn rand01(seed: &mut u64) -> f32 {
     *seed = seed

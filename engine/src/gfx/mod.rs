@@ -14,4 +14,5 @@ pub mod render;
 pub mod sprite;
 pub mod texture;
 
+pub use render::RenderFrame;
 pub use sprite::{Sprite, SpriteRenderData};

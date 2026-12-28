@@ -54,7 +54,9 @@ Dependencies point only `app → game → engine`; `engine` never refers to `gam
 - `engine/src/text/style.rs` — text style and outline definitions.
 - `engine/src/text/text_input.rs` — text input field.
 - `engine/src/ui/mod.rs` — UI component module root.
-- `engine/src/ui/components.rs` — visual UI components.
+- `engine/src/ui/components.rs` — visual UI components (`Panel`, `Button`, `OutlineButton`, `Checkbox`, `Slider`).
+- `engine/src/ui/geom.rs` — pure UI geometry helpers (`ndc_to_ui`, `contains_point`).
+- `engine/src/ui/interaction.rs` — hover/interaction helpers (`step_hover_scale`).
 - `engine/src/ui/fps.rs` — FPS indicator.
 - `engine/src/audio/mod.rs` — sound through rodio.
 - `engine/src/ecs/mod.rs` — basic ECS without gameplay systems.

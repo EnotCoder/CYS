@@ -195,6 +195,109 @@ pub fn update_button_hover(
 }
 
 // ========================================================================
+//  OutlineButton (прямоугольник с обводкой, без текстуры)
+// ========================================================================
+
+fn create_outline_button_with_z(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    btn: &mut crate::ui::components::OutlineButton,
+    z: f32,
+    text_z: f32,
+) {
+    destroy_outline_button(ecs, btn);
+    let t = btn.border_thickness.max(0.001);
+    let (x, y, w, h) = (btn.x, btn.y, btn.w, btn.h);
+
+    let fill = ecs.add_ui_solid(x, y, (w - t * 2.0).max(0.0), (h - t * 2.0).max(0.0), btn.fill, device, queue);
+    ecs.update_transform_z(fill, z);
+    ecs.update_sprite_scale(fill, btn.hover_scale);
+    btn.fill_entity = Some(fill);
+
+    let top = ecs.add_ui_solid(x, y + h * 0.5 - t * 0.5, w, t, btn.border, device, queue);
+    let bottom = ecs.add_ui_solid(x, y - h * 0.5 + t * 0.5, w, t, btn.border, device, queue);
+    let left = ecs.add_ui_solid(x - w * 0.5 + t * 0.5, y, t, (h - t * 2.0).max(0.0), btn.border, device, queue);
+    let right = ecs.add_ui_solid(x + w * 0.5 - t * 0.5, y, t, (h - t * 2.0).max(0.0), btn.border, device, queue);
+    for ent in [top, bottom, left, right] {
+        ecs.update_transform_z(ent, z);
+        ecs.update_sprite_scale(ent, btn.hover_scale);
+    }
+    btn.border_entities = [Some(top), Some(bottom), Some(left), Some(right)];
+
+    if !btn.label.is_empty() {
+        let label = text_renderer.add_text_fit_z(
+            ecs,
+            device,
+            queue,
+            &btn.label,
+            btn.font_size,
+            btn.x,
+            btn.y,
+            btn.w * 0.78,
+            btn.h * 0.72,
+            1.0,
+            WHITE,
+            text_z,
+        );
+        btn.text = Some(label);
+    }
+}
+
+pub fn create_outline_button(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    btn: &mut crate::ui::components::OutlineButton,
+) {
+    create_outline_button_with_z(ecs, text_renderer, device, queue, btn, Z_UI_CONTROL, Z_UI_TEXT);
+}
+
+pub fn create_outline_button_modal(
+    ecs: &mut EcsAdapter,
+    text_renderer: &mut TextRenderer,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    btn: &mut crate::ui::components::OutlineButton,
+) {
+    create_outline_button_with_z(ecs, text_renderer, device, queue, btn, Z_UI_MODAL_CONTROL, Z_UI_MODAL_TEXT);
+}
+
+pub fn destroy_outline_button(ecs: &mut EcsAdapter, btn: &mut crate::ui::components::OutlineButton) {
+    if let Some(ent) = btn.fill_entity.take() { ecs.delete_entity(ent); }
+    for slot in &mut btn.border_entities {
+        if let Some(ent) = slot.take() { ecs.delete_entity(ent); }
+    }
+    if let Some(ent) = btn.text.take() { ecs.delete_entity(ent); }
+    btn.hover_scale = 1.0;
+}
+
+pub fn outline_button_clicked(btn: &crate::ui::components::OutlineButton, input: &dyn InputSource, window_size: (f32, f32)) -> bool {
+    is_clicked(input, window_size, btn.x, btn.y, btn.w / 2.0, btn.h / 2.0)
+}
+
+pub fn outline_button_hovered(btn: &crate::ui::components::OutlineButton, input: &dyn InputSource, window_size: (f32, f32)) -> bool {
+    let Some((mx, my)) = input.cursor() else { return false; };
+    let (wx, wy) = ndc_to_ui(mx, my, window_size);
+    is_inside(wx, wy, btn.x, btn.y, btn.w / 2.0, btn.h / 2.0)
+}
+
+pub fn update_outline_button_hover(
+    ecs: &mut EcsAdapter,
+    btn: &mut crate::ui::components::OutlineButton,
+    input: &dyn InputSource,
+    window_size: (f32, f32),
+    dt: f64,
+) {
+    let hovered = outline_button_hovered(btn, input, window_size);
+    step_hover_scale(&mut btn.hover_scale, hovered, dt);
+    if let Some(ent) = btn.fill_entity { ecs.update_sprite_scale(ent, btn.hover_scale); }
+    for ent in btn.border_entities.into_iter().flatten() { ecs.update_sprite_scale(ent, btn.hover_scale); }
+}
+
+// ========================================================================
 //  Checkbox
 // ========================================================================
 

@@ -67,6 +67,10 @@ pub struct Sprite {
 }
 
 impl Sprite {
+    pub fn sized_path(texture_path: &str, width: f32, height: f32) -> String {
+        format!("{}@{:.2}x{:.2}", texture_path, width, height)
+    }
+
     // Разделяет виртуальный путь "текстура@WxH" на (базовый путь, мировой размер).
     // Обычные пути (без '@') дают None — это атласный спрайт, размер из scale.
     pub fn split_sized_path(path: &str) -> (&str, Option<(f32, f32)>) {

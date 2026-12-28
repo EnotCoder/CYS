@@ -37,6 +37,99 @@ thread_local! {
     };
 }
 
+/// Удобный пакет аргументов для рендера кадра.
+pub struct RenderFrame<'a> {
+    pub device: &'a wgpu::Device,
+    pub queue: &'a wgpu::Queue,
+    pub render_pipeline: &'a wgpu::RenderPipeline,
+    pub transparent_pipeline: &'a wgpu::RenderPipeline,
+    pub depth_view: &'a wgpu::TextureView,
+    pub map_sprites: &'a [SpriteRenderData],
+    pub carpet_sprites: &'a [SpriteRenderData],
+    pub light_sprites: &'a [SpriteRenderData],
+    pub decor_sprites: &'a [SpriteRenderData],
+    pub npc_sprites: &'a [SpriteRenderData],
+    pub weather_sprites: &'a [SpriteRenderData],
+    pub cursor_sprites: &'a [SpriteRenderData],
+    pub ui_sprites: &'a [SpriteRenderData],
+    pub size_bind_group: &'a wgpu::BindGroup,
+    pub ui_bind_group: &'a wgpu::BindGroup,
+    pub sprite_cache: &'a mut HashMap<u64, Sprite>,
+    pub texture_cache: &'a mut HashMap<String, Texture>,
+    pub dynamic_uniform_buffer: &'a wgpu::Buffer,
+    pub dynamic_bind_group: &'a wgpu::BindGroup,
+    pub dynamic_alignment: u64,
+    pub light_data: &'a [crate::core::buffers::LightData],
+    pub light_buffer: &'a wgpu::Buffer,
+    pub blur: Option<&'a crate::gfx::blur::BlurResources>,
+    pub ui_blur_z: Option<f32>,
+    pub profiler: Option<&'a mut FrameProfiler>,
+}
+
+impl<'a> RenderFrame<'a> {
+    pub fn present(self, surface: &wgpu::Surface) {
+        render(
+            surface,
+            self.device,
+            self.queue,
+            self.render_pipeline,
+            self.transparent_pipeline,
+            self.depth_view,
+            self.map_sprites,
+            self.carpet_sprites,
+            self.light_sprites,
+            self.decor_sprites,
+            self.npc_sprites,
+            self.weather_sprites,
+            self.cursor_sprites,
+            self.ui_sprites,
+            self.size_bind_group,
+            self.ui_bind_group,
+            self.sprite_cache,
+            self.texture_cache,
+            self.dynamic_uniform_buffer,
+            self.dynamic_bind_group,
+            self.dynamic_alignment,
+            self.light_data,
+            self.light_buffer,
+            self.blur,
+            self.ui_blur_z,
+            self.profiler,
+        );
+    }
+
+    pub fn draw_to_view(self, view: &wgpu::TextureView) {
+        render_to_view_ex(
+            view,
+            self.device,
+            self.queue,
+            self.render_pipeline,
+            self.transparent_pipeline,
+            self.depth_view,
+            self.map_sprites,
+            self.carpet_sprites,
+            self.light_sprites,
+            self.decor_sprites,
+            self.npc_sprites,
+            self.weather_sprites,
+            self.cursor_sprites,
+            self.ui_sprites,
+            self.size_bind_group,
+            self.ui_bind_group,
+            self.sprite_cache,
+            self.texture_cache,
+            self.dynamic_uniform_buffer,
+            self.dynamic_bind_group,
+            self.dynamic_alignment,
+            self.light_data,
+            self.light_buffer,
+            self.blur,
+            self.ui_blur_z,
+            self.profiler,
+        );
+    }
+}
+
 pub fn render(
     surface: &wgpu::Surface,
     device: &wgpu::Device,
@@ -138,7 +231,7 @@ pub fn render_to_view(
     light_buffer: &wgpu::Buffer,
     profiler: Option<&mut FrameProfiler>,
 ) {
-    render_scene(
+    render_to_view_ex(
         view,
         device,
         queue,
@@ -164,6 +257,65 @@ pub fn render_to_view(
         light_buffer,
         None,
         None,
+        profiler,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn render_to_view_ex(
+    view: &wgpu::TextureView,
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    render_pipeline: &wgpu::RenderPipeline,
+    transparent_pipeline: &wgpu::RenderPipeline,
+    depth_view: &wgpu::TextureView,
+    map_sprites: &[SpriteRenderData],
+    carpet_sprites: &[SpriteRenderData],
+    light_sprites: &[SpriteRenderData],
+    decor_sprites: &[SpriteRenderData],
+    npc_sprites: &[SpriteRenderData],
+    weather_sprites: &[SpriteRenderData],
+    cursor_sprites: &[SpriteRenderData],
+    ui_sprites: &[SpriteRenderData],
+    size_bind_group: &wgpu::BindGroup,
+    ui_bind_group: &wgpu::BindGroup,
+    sprite_cache: &mut HashMap<u64, Sprite>,
+    texture_cache: &mut HashMap<String, Texture>,
+    dynamic_uniform_buffer: &wgpu::Buffer,
+    dynamic_bind_group: &wgpu::BindGroup,
+    dynamic_alignment: u64,
+    light_data: &[crate::core::buffers::LightData],
+    light_buffer: &wgpu::Buffer,
+    blur: Option<&crate::gfx::blur::BlurResources>,
+    ui_blur_z: Option<f32>,
+    profiler: Option<&mut FrameProfiler>,
+) {
+    render_scene(
+        view,
+        device,
+        queue,
+        render_pipeline,
+        transparent_pipeline,
+        depth_view,
+        map_sprites,
+        carpet_sprites,
+        light_sprites,
+        decor_sprites,
+        npc_sprites,
+        weather_sprites,
+        cursor_sprites,
+        ui_sprites,
+        size_bind_group,
+        ui_bind_group,
+        sprite_cache,
+        texture_cache,
+        dynamic_uniform_buffer,
+        dynamic_bind_group,
+        dynamic_alignment,
+        light_data,
+        light_buffer,
+        blur,
+        ui_blur_z,
         profiler,
     );
 }

@@ -16,6 +16,12 @@ pub struct Transform {
     pub position: [f32; 3],
 }
 
+impl Transform {
+    pub fn new(x: f32, y: f32, z: f32) -> Self {
+        Self { position: [x, y, z] }
+    }
+}
+
 impl Component for Transform {
     type Storage = VecStorage<Self>;
 }
@@ -39,6 +45,29 @@ pub struct SpriteComponent {
     pub anim_loop: bool,
     /// Накопленное время до следующего кадра.
     pub anim_timer: f64,
+}
+
+impl SpriteComponent {
+    pub fn solid(texture_path: impl Into<Arc<str>>, frame: [i32; 2], count: [i32; 2], scale: f32) -> Self {
+        Self {
+            texture_path: texture_path.into(),
+            texture_frame: frame,
+            texture_count: count,
+            scale,
+            alpha: 1.0,
+            animated: false,
+            frame_paths: Vec::new(),
+            current_frame: 0,
+            anim_fps: 1.0,
+            anim_loop: true,
+            anim_timer: 0.0,
+        }
+    }
+
+    pub fn with_alpha(mut self, alpha: f32) -> Self {
+        self.alpha = alpha;
+        self
+    }
 }
 
 impl Component for SpriteComponent {

@@ -257,6 +257,23 @@ impl WgpuApp {
             .resize(&self.device, &self.queue, (size.width, size.height));
     }
 
+    pub fn write_size_uniform(&self, size: &Size) {
+        self.queue
+            .write_buffer(&self.size_buffer, 0, bytemuck::bytes_of(size));
+    }
+
+    pub fn write_ui_uniform(&self, ui: &UiUniforms) {
+        unsafe {
+            UI_UNIFORMS = *ui;
+        }
+        self.queue
+            .write_buffer(&self.ui_uniform_buffer, 0, bytemuck::bytes_of(ui));
+    }
+
+    pub fn ui_uniforms() -> UiUniforms {
+        unsafe { UI_UNIFORMS }
+    }
+
     /// Включает или выключает вертикальную синхронизацию и сразу
     /// перенастраивает поверхность. Без VSync выбирается лучший доступный
     /// режим без ожидания кадров, поэтому переключатель работает и на Android,

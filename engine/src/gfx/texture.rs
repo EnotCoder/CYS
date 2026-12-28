@@ -156,6 +156,37 @@ impl Texture {
     // Создаёт текстуру из готовых пикселей RGBA (например, для курсора/UI),
     // в отличие от from_bytes не декодирует файлы — данные уже в памяти.
     // Фильтрация задаётся явно: Linear — для масштабируемых, Nearest — для пиксельных.
+    pub fn from_rgba_nearest(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        rgba: &[u8],
+        width: u32,
+        height: u32,
+        label: &str,
+    ) -> Self {
+        Self::from_rgba(device, queue, rgba, width, height, label, wgpu::FilterMode::Nearest)
+    }
+
+    pub fn from_rgba_linear(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        rgba: &[u8],
+        width: u32,
+        height: u32,
+        label: &str,
+    ) -> Self {
+        Self::from_rgba(device, queue, rgba, width, height, label, wgpu::FilterMode::Linear)
+    }
+
+    pub fn solid_color(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        rgba: [u8; 4],
+        label: &str,
+    ) -> Self {
+        Self::from_rgba(device, queue, &rgba, 1, 1, label, wgpu::FilterMode::Nearest)
+    }
+
     pub fn from_rgba(
         device: &wgpu::Device,
         queue: &wgpu::Queue,

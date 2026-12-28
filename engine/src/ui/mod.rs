@@ -10,6 +10,10 @@
 
 pub mod components;
 pub mod fps;
+pub mod geom;
+pub mod interaction;
 
 pub use crate::text::text_input;
 pub use components::*;
+pub use geom::{contains_point, ndc_to_ui};
+pub use interaction::{step_hover_scale, HOVER_SCALE_DEFAULT, HOVER_SCALE_HOVERED, HOVER_SCALE_SPEED};

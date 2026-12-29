@@ -123,8 +123,9 @@ fn mark_textures_are_recognized_as_a_separate_shopper() {
 }
 
 #[test]
-fn take_food_takes_one_item_per_call() {
+fn take_food_with_max_one_takes_one_item_per_call() {
     let mut ecs = ecs_with_map();
+    configure(&mut ecs, |cfg| cfg.shopper_take_food_max = 1);
     let gid = add_object(&mut ecs, "rack", -1, -3);
     set_food(&mut ecs, gid, 2, 15);
     let rack_entity = first_entity(&ecs, gid);
@@ -133,6 +134,7 @@ fn take_food_takes_one_item_per_call() {
     assert_eq!(food_of(&ecs, rack_entity), Some((2, 15)));
     assert!(npc.take_food(&mut ecs));
     assert_eq!(food_of(&ecs, rack_entity), Some((1, 15)));
+    assert_eq!(npc.food_taken_count(), 1);
     assert!(npc.has_taken_food());
     assert!(npc.is_food_taken());
 
@@ -140,6 +142,36 @@ fn take_food_takes_one_item_per_call() {
     assert_eq!(food_of(&ecs, rack_entity), Some((0, 15)));
     assert!(!npc.take_food(&mut ecs), "пустой стеллаж не отдаёт еду");
     assert_eq!(food_of(&ecs, rack_entity), Some((0, 15)));
+}
+
+#[test]
+fn take_food_takes_random_amount_bounded_by_max_and_stock() {
+    let mut ecs = ecs_with_map();
+    configure(&mut ecs, |cfg| cfg.shopper_take_food_max = 3);
+    let gid = add_object(&mut ecs, "rack", -1, -3);
+    set_food(&mut ecs, gid, 500, 500);
+    let rack_entity = first_entity(&ecs, gid);
+
+    let mut seen = std::collections::HashSet::new();
+    for _ in 0..40 {
+        let mut npc = spawn(&mut ecs, Node::new(-1, -2), Node::new(2, -3), None);
+        let before = food_of(&ecs, rack_entity).unwrap().0;
+        assert!(npc.take_food(&mut ecs));
+        let after = food_of(&ecs, rack_entity).unwrap().0;
+        let taken = npc.food_taken_count();
+        assert!((1..=3).contains(&taken), "ожидали 1..=3, получили {taken}");
+        assert_eq!(before - after, taken);
+        assert_eq!(npc.food_taken_count(), taken);
+        seen.insert(taken);
+    }
+    assert!(seen.len() >= 2, "количество взятой еды должно быть случайным");
+
+    // Остаток меньше желаемого: покупатель забирает сколько есть, но не больше max.
+    set_food(&mut ecs, gid, 2, 60);
+    let mut npc = spawn(&mut ecs, Node::new(-1, -2), Node::new(2, -3), None);
+    assert!(npc.take_food(&mut ecs));
+    assert!((1..=2).contains(&npc.food_taken_count()));
+    assert_eq!(food_of(&ecs, rack_entity).unwrap().0, 2 - npc.food_taken_count());
 }
 
 #[test]
@@ -359,6 +391,7 @@ fn paid_cassa_increases_money_and_releases_busy_marker() {
     let mut ecs = ecs_with_map();
     add_object(&mut ecs, "rack", 0, -3);
     add_object(&mut ecs, "cassa", 2, -3);
+    configure(&mut ecs, |cfg| cfg.money_random_bonus_max = 0);
     let cfg = ecs.world.read_resource::<BalanceConfig>();
     let wait = cfg.cassa_wait_secs;
     let income = cfg.money_at_cassa;
@@ -418,6 +451,7 @@ fn paid_cassa_can_send_shopper_to_the_arcade() {
         cfg.candy_chance = 0.0;
         cfg.arcade_chance = 1.0;
         cfg.street_ice_cream_chance = 0.0;
+        cfg.money_random_bonus_max = 0;
     });
     let arcade_target = Node::new(0, -3);
     let walkable = load_walkable_cells();
@@ -476,6 +510,7 @@ fn street_ice_cream_visit_consumes_stock_and_pays() {
         cfg.candy_chance = 0.0;
         cfg.arcade_chance = 0.0;
         cfg.street_ice_cream_chance = 1.0;
+        cfg.money_random_bonus_max = 0;
     });
     let ice_target = Node::new(spawn.x, spawn.y);
     let walkable = load_walkable_cells();
@@ -552,6 +587,7 @@ fn missing_candy_can_lead_to_the_arcade() {
         cfg.candy_chance = 0.0;
         cfg.arcade_chance = 1.0;
         cfg.street_ice_cream_chance = 0.0;
+        cfg.money_random_bonus_max = 0;
     });
     let arcade_target = Node::new(0, -3);
     let walkable = load_walkable_cells();

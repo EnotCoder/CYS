@@ -58,8 +58,10 @@ register).
 | `start_money` | 150 | starting capital |
 | `rent_amount` | 15 | deducted every `rent_interval_secs` |
 | `rent_interval_secs` | 60 | rent period |
-| `money_at_cassa` | 5 | income per food item sold at the register |
-| `money_at_candy` | 1 | income per candy |
+| `money_at_cassa` | 5 | price per food item sold at the register (multiplied by items taken, plus random bonus) |
+| `money_at_candy` | 1 | base income per candy (plus random bonus) |
+| `money_random_bonus_max` | 2 | random extra `0..=N` coins added to each positive payment |
+| `shopper_take_food_max` | 3 | max food units a shopper takes from a rack (`1..=N`) |
 | `candy_chance` | 0.2 | chance a shopper also visits the candy display |
 | `arcade_chance` | 0.15 | chance a shopper plays the arcade after paying |
 | `arcade_wait_secs` | 2.5 | time spent at the arcade |
@@ -68,6 +70,15 @@ register).
 | `street_ice_cream_wait_secs` | 2.0 | time spent at the stall |
 | `money_at_street_ice_cream` | 3 | income per portion |
 | `mark_chance` | 0.05 | chance a spawned shopper is Mark instead of a regular character |
+
+Shopper food amounts and payments are random. At a stocked rack a shopper takes
+`1..=shopper_take_food_max` units, clamped to the remaining stock (candy and
+street ice cream stay 1 unit per visit). At the register they pay
+`food_taken × money_at_cassa` plus a random `0..=money_random_bonus_max` bonus;
+candy, arcade and street ice cream payments also add `0..=money_random_bonus_max`
+to their base price. A non-positive base price (`money_at_cassa = 0`, etc.) stays
+unchanged, so free goods still pay nothing. Background shop sales simulated while
+the player is in the basement use the same food and payment rolls.
 
 Rent is subtracted as `min(money, rent)` — the balance never goes negative.
 Bankruptcy triggers when the shop cannot earn (no register, or no food source:

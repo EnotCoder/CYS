@@ -16,7 +16,7 @@ use specs::WorldExt;
 use std::collections::HashSet;
 
 pub mod characters;
-mod interactions;
+pub(crate) mod interactions;
 mod movement;
 
 use characters::{activity_seed, personal_speed, roll_pause_interval, NpcKind};
@@ -53,7 +53,7 @@ pub struct ShopperNpc {
     spawn_world: (f32, f32),
     exit_target: Option<(f32, f32)>,
     exiting: bool,
-    food_taken: bool,
+    food_taken: i32,
     walk_timer: f64,
     walk_frame: i32,
     tex_idle: Vec<String>,
@@ -67,6 +67,7 @@ pub struct ShopperNpc {
     pause_timer: f64,
     pause_left: f64,
     pause_rng: u64,
+    shop_rng: u64,
     alpha: f32,
     despawning: bool,
     /// Уходит к конкуренту (синему магазину) и пропадает перед дверью.
@@ -137,7 +138,7 @@ impl ShopperNpc {
             spawn_world: (sx, sy),
             exit_target: Some(rival_pos.to_world()),
             exiting: true,
-            food_taken: false,
+            food_taken: 0,
             walk_timer: 0.0,
             walk_frame: 0,
             tex_idle: idle,
@@ -151,6 +152,7 @@ impl ShopperNpc {
             pause_timer,
             pause_left: 0.0,
             pause_rng,
+            shop_rng: (seed as u64) ^ 0xD1B5_4A32_D192_ED03,
             alpha: 0.0,
             despawning: false,
             going_to_rival: true,
@@ -225,7 +227,7 @@ impl ShopperNpc {
             spawn_world: (sx, sy),
             exit_target: None,
             exiting: false,
-            food_taken: false,
+            food_taken: 0,
             walk_timer: 0.0,
             walk_frame: 0,
             tex_idle: idle,
@@ -239,6 +241,7 @@ impl ShopperNpc {
             pause_timer,
             pause_left: 0.0,
             pause_rng,
+            shop_rng: (seed as u64) ^ 0xD1B5_4A32_D192_ED03,
             alpha: 0.0,
             despawning: false,
             going_to_rival: false,
@@ -274,7 +277,7 @@ impl ShopperNpc {
     }
 
     pub fn has_taken_food(&self) -> bool {
-        self.food_taken
+        self.food_taken > 0
     }
 
     fn is_extra_state(&self) -> bool {
@@ -410,7 +413,15 @@ impl ShopperNpc {
     }
 
     pub fn is_food_taken(&self) -> bool {
+        self.food_taken > 0
+    }
+
+    pub fn food_taken_count(&self) -> i32 {
         self.food_taken
+    }
+
+    pub(crate) fn roll_payment(&mut self, base: i32, bonus_max: i32) -> i32 {
+        interactions::roll_payment(&mut self.shop_rng, base, bonus_max)
     }
 
     pub fn is_exiting(&self) -> bool {
@@ -573,7 +584,7 @@ impl ShopperNpc {
             && !self.cassa_exists(ecs)
         {
             if let Some(cassa) = Self::find_any_cassa(ecs) {
-                if self.food_taken {
+                if self.food_taken > 0 {
                     self.reroute_to_cassa(ecs, walkable, cassa);
                 } else {
                     self.cassa_pos = cassa;
@@ -590,7 +601,7 @@ impl ShopperNpc {
         }
 
         // Если стеллаж удалён или пуст — деспавн
-        if !self.food_taken
+        if self.food_taken == 0
             && matches!(self.state, ShopperState::GoingToRack)
             && !self.rack_exists(ecs)
         {
@@ -599,13 +610,13 @@ impl ShopperNpc {
         }
 
         // Если active=false и ещё не взял еду — уходим
-        if self.exiting && !self.food_taken && matches!(self.state, ShopperState::GoingToRack) {
+        if self.exiting && self.food_taken == 0 && matches!(self.state, ShopperState::GoingToRack) {
             if self.start_path(ecs, walkable, spawn_path_node(ecs)) {
                 self.state = ShopperState::GoingToExit;
             }
         }
         // Если active=true и шёл на выход без покупки — возвращаемся к rack
-        if !self.exiting && !self.food_taken && matches!(self.state, ShopperState::GoingToExit) {
+        if !self.exiting && self.food_taken == 0 && matches!(self.state, ShopperState::GoingToExit) {
             if self.start_path(ecs, walkable, self.rack_pos) {
                 self.state = ShopperState::GoingToRack;
             }
@@ -679,10 +690,14 @@ impl ShopperNpc {
                         .write_resource::<BusyCassas>()
                         .0
                         .remove(&(self.cassa_pos.x, self.cassa_pos.y));
-                    let income = ecs
-                        .world
-                        .read_resource::<crate::scripts::config::BalanceConfig>()
-                        .money_at_cassa;
+                    let (unit_price, bonus_max) = {
+                        let cfg = ecs
+                            .world
+                            .read_resource::<crate::scripts::config::BalanceConfig>();
+                        (cfg.money_at_cassa, cfg.money_random_bonus_max)
+                    };
+                    let base = unit_price.saturating_mul(self.food_taken.max(1));
+                    let income = self.roll_payment(base, bonus_max);
                     ecs.world.write_resource::<Money>().0 += income;
                     if income > 0 {
                         crate::achievements::unlock(
@@ -717,10 +732,13 @@ impl ShopperNpc {
                 self.state_timer -= dt;
                 self.set_idle(ecs);
                 if self.state_timer <= 0.0 {
-                    let income = ecs
-                        .world
-                        .read_resource::<crate::scripts::config::BalanceConfig>()
-                        .money_at_candy;
+                    let (base, bonus_max) = {
+                        let cfg = ecs
+                            .world
+                            .read_resource::<crate::scripts::config::BalanceConfig>();
+                        (cfg.money_at_candy, cfg.money_random_bonus_max)
+                    };
+                    let income = self.roll_payment(base, bonus_max);
                     ecs.world.write_resource::<Money>().0 += income;
                     if income > 0 {
                         crate::achievements::unlock(
@@ -757,10 +775,13 @@ impl ShopperNpc {
                 self.set_idle(ecs);
                 if self.state_timer <= 0.0 {
                     self.release_spot(ecs);
-                    let income = ecs
-                        .world
-                        .read_resource::<crate::scripts::config::BalanceConfig>()
-                        .money_at_arcade;
+                    let (base, bonus_max) = {
+                        let cfg = ecs
+                            .world
+                            .read_resource::<crate::scripts::config::BalanceConfig>();
+                        (cfg.money_at_arcade, cfg.money_random_bonus_max)
+                    };
+                    let income = self.roll_payment(base, bonus_max);
                     ecs.world.write_resource::<Money>().0 += income;
                     if income > 0 {
                         crate::achievements::unlock(
@@ -804,10 +825,13 @@ impl ShopperNpc {
                 self.set_idle(ecs);
                 if self.state_timer <= 0.0 {
                     self.release_spot(ecs);
-                    let income = ecs
-                        .world
-                        .read_resource::<crate::scripts::config::BalanceConfig>()
-                        .money_at_street_ice_cream;
+                    let (base, bonus_max) = {
+                        let cfg = ecs
+                            .world
+                            .read_resource::<crate::scripts::config::BalanceConfig>();
+                        (cfg.money_at_street_ice_cream, cfg.money_random_bonus_max)
+                    };
+                    let income = self.roll_payment(base, bonus_max);
                     ecs.world.write_resource::<Money>().0 += income;
                     if income > 0 {
                         crate::achievements::unlock(

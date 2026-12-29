@@ -39,7 +39,9 @@ CONFIG = {
 | `npc_speed`, `walk_anim_interval`, `npc_fade_speed` | shopper speed, walk animation, fade |
 | `spawn_x`, `spawn_y` | sidewalk spawn and exit point |
 | `cassa_wait_secs`, `candy_wait_secs` | time spent paying at the register / candy display |
-| `money_at_cassa`, `money_at_candy`, `candy_chance` | income and candy probability |
+| `money_at_cassa`, `money_at_candy`, `candy_chance` | register unit price per food item, candy base income and candy probability |
+| `money_random_bonus_max` | max random bonus (`0..=N`) added to each positive payment (`0` disables the bonus) |
+| `shopper_take_food_max` | max food units a shopper takes from a rack (`1..=N`, clamped to `>= 1` and stock) |
 | `arcade_chance`, `arcade_wait_secs`, `money_at_arcade` | optional arcade visit: probability, play time, income |
 | `street_ice_cream_chance`, `street_ice_cream_wait_secs`, `money_at_street_ice_cream` | optional ice cream stall visit: probability, time, income per portion |
 | `max_food_box`, `max_food_rack`, `max_food_candies`, `candies_start_food` | storage capacities |
@@ -125,12 +127,16 @@ wait timers and route choice. The state numbers mirror `ShopperState` in
 Lifecycle:
 
 1. Spawn on the sidewalk, walk to a rack (`start_path`).
-2. Take food (`take_food`) and reserve a register (`set_busy`).
-3. Walk to the register, pay (`add_money`), free it (`free_busy`).
-4. With `candy_chance`, walk to the candy display, take and pay.
-5. With `arcade_chance`, play at the arcade, pay and free its reserved spot.
-6. With `street_ice_cream_chance`, take a portion at the outdoor stall, pay and
-   free its reserved spot.
+2. Take a random `1..=shopper_take_food_max` food units (`take_food`) and reserve a
+   register (`set_busy`).
+3. Walk to the register, pay `food_taken × money_at_cassa` plus a random
+   `0..=money_random_bonus_max` bonus (`pay_cassa`), free it (`free_busy`).
+4. With `candy_chance`, walk to the candy display, take and pay
+   (`add_sale_money(money_at_candy)`).
+5. With `arcade_chance`, play at the arcade, pay (`add_sale_money(money_at_arcade)`)
+   and free its reserved spot.
+6. With `street_ice_cream_chance`, take a portion at the outdoor stall, pay
+   (`add_sale_money(money_at_street_ice_cream)`) and free its reserved spot.
 7. Walk to `spawn_x/spawn_y` (`walk_to_exit`) and despawn.
 
 Steps 5 and 6 are optional additions to the purchase. After each paid stop at
@@ -166,16 +172,23 @@ script; functions are Rust closures.
 
 | Kind | Names |
 |---|---|
-| fields | `state`, `timer`, `food_taken`, `exiting`, `cassa_x/y`, `candy_x/y`, `rack_x/y`, `arcade_x/y`, `street_ice_cream_x/y`, `done`, `pos_x/y`, `despawn` |
+| fields | `state`, `timer`, `food_taken` (bool), `food_taken_count` (int, input snapshot), `exiting`, `cassa_x/y`, `candy_x/y`, `rack_x/y`, `arcade_x/y`, `street_ice_cream_x/y`, `done`, `pos_x/y`, `despawn` |
 | movement | `walk`, `walk_to_exit`, `start_path`, `set_idle`, `set_walk` |
 | objects | `take_food`, `take_candy`, `cassa_exists`, `rack_exists`, `candy_exists`, `find_any_cassa`, `reroute_to_cassa` |
 | extra visits | `arcade_exists`, `street_ice_cream_exists`, `take_street_ice_cream`, `set_spot_busy`, `free_spot`, `is_spot_busy` |
-| economy | `add_money`, `set_busy`, `free_busy`, `is_busy` |
+| economy | `pay_cassa`, `add_sale_money(base)`, `add_money(n)`, `set_busy`, `free_busy`, `is_busy` |
 | debug | `log` |
 
 `start_path` returns `true` if a path exists; `done` becomes true when the
 current path is finished. Mutating `state` and `timer` is how the script drives
 the machine; Rust copies them back after each call.
+
+Economy primitives are called with `:` (`npc:pay_cassa()`):
+`add_money(n)` adds an exact `n` (useful for scripts and mods), `add_sale_money(base)`
+adds `roll_payment(base, money_random_bonus_max)` (`base` plus `0..=money_random_bonus_max`
+when `base > 0`), and `pay_cassa()` pays `food_taken × money_at_cassa` plus that
+bonus. `food_taken` is a boolean flag for compatibility; the taken unit count is
+kept in Rust and exposed to scripts as the `food_taken_count` input field.
 
 ## gen_sounds.py
 

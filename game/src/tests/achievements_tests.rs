@@ -119,6 +119,7 @@ fn shopper_cassa_income_unlocks_steady_income() {
         cfg.candy_chance = 0.0;
         cfg.arcade_chance = 0.0;
         cfg.street_ice_cream_chance = 0.0;
+        cfg.money_random_bonus_max = 0;
     });
     let (wait, income) = {
         let cfg = ecs.world.read_resource::<BalanceConfig>();

@@ -10,20 +10,81 @@
 // ========================================================================
 
 use super::{ShopperNpc, ShopperState};
+use crate::core::util::rand01;
 use crate::data::map::pathfinding::Node;
 use crate::ecs::components::{BusyCassas, BusySpots, FoodStorage, ObjectTag, Transform};
 use crate::EcsAdapter;
 use specs::Join;
 use specs::WorldExt;
 
+/// Случайное количество еды от 1 до `max_take` включительно.
+pub(crate) fn roll_food_count(rng: &mut u64, max_take: i32) -> i32 {
+    let max_take = max_take.max(1);
+    let want = 1 + (rand01(rng) * max_take as f32).floor() as i32;
+    want.clamp(1, max_take)
+}
+
+/// Случайная оплата: `base` плюс бонус `0..=bonus_max` для положительной цены.
+/// При `base <= 0` возвращает `base` без изменений (бесплатное не приносит денег).
+pub(crate) fn roll_payment(rng: &mut u64, base: i32, bonus_max: i32) -> i32 {
+    if base <= 0 {
+        return base;
+    }
+    let range = bonus_max.clamp(0, 1_000_000);
+    let bonus = (rand01(rng) * (range + 1) as f32).floor() as i32;
+    base.saturating_add(bonus)
+}
+
+#[cfg(test)]
+mod roll_tests {
+    use super::*;
+
+    #[test]
+    fn roll_food_count_stays_within_bounds() {
+        let mut rng = 0x1234_5678_9abc_def0;
+        for _ in 0..50 {
+            assert_eq!(roll_food_count(&mut rng, 1), 1);
+            assert_eq!(roll_food_count(&mut rng, 0), 1);
+        }
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..500 {
+            let n = roll_food_count(&mut rng, 4);
+            assert!((1..=4).contains(&n));
+            seen.insert(n);
+        }
+        assert_eq!(seen.len(), 4);
+    }
+
+    #[test]
+    fn roll_payment_respects_bonus_range_and_non_positive_base() {
+        let mut rng = 0x9E37_79B9_7F4A_7C15;
+        assert_eq!(roll_payment(&mut rng, 0, 10), 0);
+        assert_eq!(roll_payment(&mut rng, -3, 10), -3);
+        assert_eq!(roll_payment(&mut rng, 7, 0), 7);
+        let mut seen = std::collections::HashSet::new();
+        for _ in 0..500 {
+            let v = roll_payment(&mut rng, 10, 3);
+            assert!((10..=13).contains(&v));
+            seen.insert(v);
+        }
+        assert_eq!(seen.len(), 4);
+    }
+}
+
 impl ShopperNpc {
     pub(crate) fn take_food(&mut self, ecs: &mut EcsAdapter) -> bool {
         let rn = self.rack_pos;
-        let taken = {
+        let max_take = ecs
+            .world
+            .read_resource::<crate::scripts::config::BalanceConfig>()
+            .shopper_take_food_max
+            .max(1);
+        let want = roll_food_count(&mut self.shop_rng, max_take);
+        let taken_amount = {
             let tags = ecs.world.read_storage::<ObjectTag>();
             let transforms = ecs.world.read_storage::<Transform>();
             let mut foods = ecs.world.write_storage::<FoodStorage>();
-            let mut taken = false;
+            let mut taken_amount = 0;
             for (tag, transform, food) in (&tags, &transforms, &mut foods).join() {
                 if tag.name == "rack"
                     && transform.position[0] as i32 == rn.x
@@ -31,19 +92,19 @@ impl ShopperNpc {
                         || transform.position[1] as i32 == rn.y - 1)
                     && food.food_count > 0
                 {
-                    food.food_count -= 1;
-                    taken = true;
+                    taken_amount = want.min(food.food_count);
+                    food.food_count -= taken_amount;
                     break;
                 }
             }
-            taken
+            taken_amount
         };
-        if taken {
+        if taken_amount > 0 {
             ecs.update_object_textures();
-            self.food_taken = true;
+            self.food_taken += taken_amount;
             crate::audio::play("pickup");
         }
-        taken
+        taken_amount > 0
     }
 
     pub fn despawn(&mut self, ecs: &mut EcsAdapter) {

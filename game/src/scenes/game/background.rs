@@ -92,11 +92,25 @@ impl BackgroundShop {
 
         let mut income: i32 = 0;
         for _ in 0..(sales as u64).min(10_000) {
-            if !Self::has_object(level, "cassa") || !Self::take_food(level, "rack") {
+            if !Self::has_object(level, "cassa") {
                 self.sale_timer = 0.0;
                 break;
             }
-            income = income.saturating_add(cfg.money_at_cassa);
+            let want = crate::npc::interactions::roll_food_count(
+                &mut self.seed,
+                cfg.shopper_take_food_max,
+            );
+            let taken = Self::take_food_up_to(level, "rack", want);
+            if taken == 0 {
+                self.sale_timer = 0.0;
+                break;
+            }
+            let base = cfg.money_at_cassa.saturating_mul(taken);
+            income = income.saturating_add(crate::npc::interactions::roll_payment(
+                &mut self.seed,
+                base,
+                cfg.money_random_bonus_max,
+            ));
             income = income.saturating_add(self.extra_visit(level, cfg));
         }
         income
@@ -105,25 +119,28 @@ impl BackgroundShop {
     /// Один дополнительный визит после кассы: конфеты, аркада или лавка
     /// мороженого — как в `ShopperNpc::choose_extra`.
     fn extra_visit(&mut self, level: &mut LevelState, cfg: &BalanceConfig) -> i32 {
+        let pay = |seed: &mut u64, base: i32| {
+            crate::npc::interactions::roll_payment(seed, base, cfg.money_random_bonus_max)
+        };
         if cfg.candy_chance > 0.0
             && Self::has_food(level, "candies")
             && self.roll(cfg.candy_chance)
             && Self::take_food(level, "candies")
         {
-            return cfg.money_at_candy;
+            return pay(&mut self.seed, cfg.money_at_candy);
         }
         if cfg.arcade_chance > 0.0
             && Self::has_object(level, "arcade_machine")
             && self.roll(cfg.arcade_chance)
         {
-            return cfg.money_at_arcade;
+            return pay(&mut self.seed, cfg.money_at_arcade);
         }
         if cfg.street_ice_cream_chance > 0.0
             && Self::has_food(level, "street_ice_cream")
             && self.roll(cfg.street_ice_cream_chance)
             && Self::take_food(level, "street_ice_cream")
         {
-            return cfg.money_at_street_ice_cream;
+            return pay(&mut self.seed, cfg.money_at_street_ice_cream);
         }
         0
     }
@@ -150,13 +167,18 @@ impl BackgroundShop {
     }
 
     fn take_food(level: &mut LevelState, name: &str) -> bool {
+        Self::take_food_up_to(level, name, 1) > 0
+    }
+
+    fn take_food_up_to(level: &mut LevelState, name: &str, want: i32) -> i32 {
         for obj in &mut level.objects {
             if obj.slot_name == name && obj.food_count > 0 {
-                obj.food_count -= 1;
-                return true;
+                let taken = want.max(1).min(obj.food_count);
+                obj.food_count -= taken;
+                return taken;
             }
         }
-        false
+        0
     }
 }
 
@@ -192,6 +214,8 @@ mod tests {
         cfg.candy_chance = 0.0;
         cfg.arcade_chance = 0.0;
         cfg.street_ice_cream_chance = 0.0;
+        cfg.money_random_bonus_max = 0;
+        cfg.shopper_take_food_max = 1;
         cfg
     }
 
@@ -288,5 +312,39 @@ mod tests {
 
         assert_eq!(income, 0);
         assert_eq!(shop.objects[0].food_count, 5);
+    }
+
+    #[test]
+    fn background_sales_randomize_food_taken_and_income() {
+        let mut cfg = config();
+        cfg.money_at_cassa = 5;
+        cfg.shopper_take_food_max = 3;
+        cfg.money_random_bonus_max = 2;
+        cfg.candy_chance = 0.0;
+        cfg.arcade_chance = 0.0;
+        cfg.street_ice_cream_chance = 0.0;
+        let mut shop = level(vec![
+            object("cassa", 0, 0),
+            object("rack", 1000, 1000),
+        ]);
+        let mut sim = BackgroundShop::new();
+
+        let mut incomes = Vec::new();
+        for _ in 0..60 {
+            let before_food = shop.objects[1].food_count;
+            let income = sim.tick(&mut shop, true, &cfg, 1.0);
+            let food_taken = before_food - shop.objects[1].food_count;
+            assert!((1..=3).contains(&food_taken), "food_taken={food_taken}");
+            assert!(
+                (cfg.money_at_cassa * food_taken
+                    ..=cfg.money_at_cassa * food_taken + cfg.money_random_bonus_max)
+                    .contains(&income),
+                "income={income} for food_taken={food_taken}"
+            );
+            incomes.push(income);
+        }
+        incomes.sort_unstable();
+        incomes.dedup();
+        assert!(incomes.len() >= 2, "доход должен зависеть от рандома");
     }
 }

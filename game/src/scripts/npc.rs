@@ -101,6 +101,7 @@ impl NpcScript {
             tbl.set("state", npc_cell_ref.borrow().state_int())?;
             tbl.set("timer", npc_cell_ref.borrow().state_timer())?;
             tbl.set("food_taken", npc_cell_ref.borrow().is_food_taken())?;
+            tbl.set("food_taken_count", npc_cell_ref.borrow().food_taken_count())?;
             tbl.set("exiting", npc_cell_ref.borrow().is_exiting())?;
             tbl.set("cassa_x", npc_cell_ref.borrow().cassa_pos().x)?;
             tbl.set("cassa_y", npc_cell_ref.borrow().cassa_pos().y)?;
@@ -171,7 +172,7 @@ impl NpcScript {
             let walk_to_exit = ctx.create_function({
                 let npc = npc_cell_ref;
                 let ecs = ecs_cell_ref;
-                move |_, dt: f64| -> mlua::Result<bool> {
+                move |_, (_tbl, dt): (Table, f64)| -> mlua::Result<bool> {
                     let mut npc_borrow = npc.borrow_mut();
                     let mut ecs_borrow = ecs.borrow_mut();
                     let npc = &mut *npc_borrow;
@@ -334,7 +335,7 @@ impl NpcScript {
                 let npc = npc_cell_ref;
                 let ecs = ecs_cell_ref;
                 let walkable = walkable_ref;
-                move |_, (x, y): (i32, i32)| -> mlua::Result<()> {
+                move |_, (_tbl, x, y): (Table, i32, i32)| -> mlua::Result<()> {
                     let mut npc_borrow = npc.borrow_mut();
                     let mut ecs_borrow = ecs.borrow_mut();
                     npc_borrow.reroute_to_cassa(&mut **ecs_borrow, walkable, Node::new(x, y));
@@ -343,10 +344,10 @@ impl NpcScript {
             })?;
             tbl.set("reroute_to_cassa", reroute_to_cassa)?;
 
-            // Примитив add_money: добавить деньги в кассу игры (ресурс Money).
+            // Примитив add_money: добавить точное количество денег в кассу игры (ресурс Money).
             let add_money = ctx.create_function({
                 let ecs = ecs_cell_ref;
-                move |_, n: i32| -> mlua::Result<()> {
+                move |_, (_tbl, n): (Table, i32)| -> mlua::Result<()> {
                     let mut ecs_borrow = ecs.borrow_mut();
                     apply_add_money(&mut **ecs_borrow, n);
                     Ok(())
@@ -354,10 +355,51 @@ impl NpcScript {
             })?;
             tbl.set("add_money", add_money)?;
 
+            // Примитив add_sale_money: начислить оплату base с случайной добавкой 0..=bonus_max.
+            let add_sale_money = ctx.create_function({
+                let npc = npc_cell_ref;
+                let ecs = ecs_cell_ref;
+                move |_, (_tbl, base): (Table, i32)| -> mlua::Result<()> {
+                    let bonus_max = ecs
+                        .borrow()
+                        .world
+                        .read_resource::<crate::scripts::config::BalanceConfig>()
+                        .money_random_bonus_max;
+                    let income = npc.borrow_mut().roll_payment(base, bonus_max);
+                    apply_add_money(&mut **ecs.borrow_mut(), income);
+                    Ok(())
+                }
+            })?;
+            tbl.set("add_sale_money", add_sale_money)?;
+
+            // Примитив pay_cassa: оплата на кассе за взятую еду с случайной добавкой.
+            let pay_cassa = ctx.create_function({
+                let npc = npc_cell_ref;
+                let ecs = ecs_cell_ref;
+                move |_, (): ()| -> mlua::Result<()> {
+                    let income = {
+                        let mut npc_borrow = npc.borrow_mut();
+                        let (unit_price, bonus_max) = {
+                            let ecs_borrow = ecs.borrow();
+                            let cfg = ecs_borrow
+                                .world
+                                .read_resource::<crate::scripts::config::BalanceConfig>();
+                            (cfg.money_at_cassa, cfg.money_random_bonus_max)
+                        };
+                        let base =
+                            unit_price.saturating_mul(npc_borrow.food_taken_count().max(1));
+                        npc_borrow.roll_payment(base, bonus_max)
+                    };
+                    apply_add_money(&mut **ecs.borrow_mut(), income);
+                    Ok(())
+                }
+            })?;
+            tbl.set("pay_cassa", pay_cassa)?;
+
             // Примитивы busy: пометить кассу занятой/свободной и проверить занятость.
             let set_busy = ctx.create_function({
                 let ecs = ecs_cell_ref;
-                move |_, (x, y): (i32, i32)| -> mlua::Result<()> {
+                move |_, (_tbl, x, y): (Table, i32, i32)| -> mlua::Result<()> {
                     let ecs_borrow = ecs.borrow_mut();
                     ecs_borrow
                         .world
@@ -371,7 +413,7 @@ impl NpcScript {
 
             let free_busy = ctx.create_function({
                 let ecs = ecs_cell_ref;
-                move |_, (x, y): (i32, i32)| -> mlua::Result<()> {
+                move |_, (_tbl, x, y): (Table, i32, i32)| -> mlua::Result<()> {
                     let ecs_borrow = ecs.borrow_mut();
                     ecs_borrow
                         .world
@@ -385,7 +427,7 @@ impl NpcScript {
 
             let is_busy = ctx.create_function({
                 let ecs = ecs_cell_ref;
-                move |_, (x, y): (i32, i32)| -> mlua::Result<bool> {
+                move |_, (_tbl, x, y): (Table, i32, i32)| -> mlua::Result<bool> {
                     let ecs_borrow = ecs.borrow();
                     let busy: std::collections::HashSet<(i32, i32)> =
                         ecs_borrow.world.read_resource::<BusyCassas>().0.clone();
@@ -399,7 +441,7 @@ impl NpcScript {
             let set_spot_busy = ctx.create_function({
                 let npc = npc_cell_ref;
                 let ecs = ecs_cell_ref;
-                move |_, (x, y): (i32, i32)| -> mlua::Result<()> {
+                move |_, (_tbl, x, y): (Table, i32, i32)| -> mlua::Result<()> {
                     let mut npc_borrow = npc.borrow_mut();
                     let mut ecs_borrow = ecs.borrow_mut();
                     npc_borrow.reserve_spot(&mut **ecs_borrow, Node::new(x, y));
@@ -423,7 +465,7 @@ impl NpcScript {
             let is_spot_busy = ctx.create_function({
                 let npc = npc_cell_ref;
                 let ecs = ecs_cell_ref;
-                move |_, (x, y): (i32, i32)| -> mlua::Result<bool> {
+                move |_, (_tbl, x, y): (Table, i32, i32)| -> mlua::Result<bool> {
                     let npc_borrow = npc.borrow();
                     let ecs_borrow = ecs.borrow();
                     Ok(!npc_borrow.is_spot_free(&*ecs_borrow, Node::new(x, y)))
@@ -511,5 +553,105 @@ impl NpcScript {
 impl Default for NpcScript {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::map::{load_walkable_cells, shopper_spawn_point};
+    use crate::npc::characters::NpcKind;
+    use crate::tests::helpers::{add_object, ecs_with_map, first_entity, set_food};
+    use specs::WorldExt;
+
+    #[test]
+    fn lua_npc_script_runs_lifecycle_without_errors_and_pays_randomly() {
+        let mut ecs = ecs_with_map();
+        {
+            let mut cfg = ecs
+                .world
+                .write_resource::<crate::scripts::config::BalanceConfig>();
+            cfg.candy_chance = 0.0;
+            cfg.arcade_chance = 0.0;
+            cfg.street_ice_cream_chance = 0.0;
+            cfg.shopper_take_food_max = 3;
+            cfg.money_random_bonus_max = 2;
+        }
+        let (unit_price, bonus_max, max_take) = {
+            let cfg = ecs
+                .world
+                .read_resource::<crate::scripts::config::BalanceConfig>();
+            (
+                cfg.money_at_cassa,
+                cfg.money_random_bonus_max,
+                cfg.shopper_take_food_max,
+            )
+        };
+        assert!(unit_price > 0);
+
+        let walkable = load_walkable_cells();
+        let script = NpcScript::new();
+        let mut incomes = std::collections::HashSet::new();
+        let mut food_amounts = std::collections::HashSet::new();
+
+        let rack = add_object(&mut ecs, "rack", -1, -3);
+        add_object(&mut ecs, "cassa", 2, -3);
+        let rack_entity = first_entity(&ecs, rack);
+
+        for run in 0..16 {
+            set_food(&mut ecs, rack, 50, 50);
+            let money_before = ecs.world.read_resource::<Money>().0;
+
+            let mut npc = ShopperNpc::spawn(
+                &mut ecs,
+                &walkable,
+                shopper_spawn_point(),
+                Node::new(-1, -2),
+                Node::new(2, -3),
+                None,
+                None,
+                None,
+                NpcKind::Bob,
+            )
+            .expect("нет пути от входа до стеллажа");
+
+            let mut finished = false;
+            for _ in 0..3000 {
+                script
+                    .update(&mut npc, &mut ecs, 0.1, &walkable)
+                    .expect("npc.lua должен отрабатывать без ошибок при : -вызовах примитивов");
+                if npc.is_despawning() {
+                    finished = true;
+                    break;
+                }
+            }
+            assert!(finished, "покупатель #{run} не дошёл до деспавна за отведённое время");
+
+            let food_after = ecs
+                .world
+                .read_storage::<crate::ecs::components::FoodStorage>()
+                .get(rack_entity)
+                .map(|f| f.food_count)
+                .unwrap_or(0);
+            let food_taken = 50 - food_after;
+            let earned = ecs.world.read_resource::<Money>().0 - money_before;
+
+            assert!(
+                (1..=max_take).contains(&food_taken),
+                "food_taken={food_taken} вне 1..={max_take}"
+            );
+            assert_eq!(npc.food_taken_count(), food_taken);
+            assert!(
+                (unit_price * food_taken..=unit_price * food_taken + bonus_max).contains(&earned),
+                "earned={earned} при food_taken={food_taken}, цене {unit_price} и бонусе {bonus_max}"
+            );
+            food_amounts.insert(food_taken);
+            incomes.insert(earned);
+
+            ecs.delete_entity(npc.entity);
+        }
+
+        assert!(food_amounts.len() >= 2, "взятая еда должна меняться от покупателя к покупателю");
+        assert!(incomes.len() >= 2, "получаемые деньги должны зависеть от рандома");
     }
 }

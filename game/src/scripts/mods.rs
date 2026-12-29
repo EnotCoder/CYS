@@ -132,6 +132,7 @@ unsafe impl Sync for SharedLua {}
 
 static STATE: OnceLock<Mutex<ModState>> = OnceLock::new();
 static LOAD: OnceLock<Mutex<LoadContext>> = OnceLock::new();
+static RELOAD_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
 fn state() -> &'static Mutex<ModState> {
     STATE.get_or_init(|| {
@@ -153,6 +154,12 @@ fn state() -> &'static Mutex<ModState> {
 
 fn load() -> &'static Mutex<LoadContext> {
     LOAD.get_or_init(|| Mutex::new(LoadContext::default()))
+}
+
+/// Сериализует `reload`, чтобы два потока не смешивали `LoadContext` и не
+/// выполняли скрипты параллельно на одном и том же `lua_State`.
+fn reload_lock() -> &'static Mutex<()> {
+    RELOAD_LOCK.get_or_init(|| Mutex::new(()))
 }
 
 /// Корень модов: один и тот же путь на ПК и в APK-assets.
@@ -574,9 +581,13 @@ fn load_base_scripts(lua: &Lua) {
 /// Загружает/base-скрипты и все включённые моды. Ошибка одного мода не
 /// останавливает остальные: она сохраняется и показывается в окне Mods.
 pub fn reload(enabled: &[String]) {
+    let _reload_guard = reload_lock().lock().unwrap_or_else(|e| e.into_inner());
     let available = rescan();
     let (order, order_conflicts) = resolve_order(enabled, &available);
 
+    // Новый VM остаётся локальным до конца загрузки: другие потоки продолжают
+    // работать со старым st.lua (под мьютексом SharedLua) и не входят в
+    // полусобранное состояние этого lua_State.
     let lua = Lua::new();
     if let Err(e) = sandbox(&lua) {
         eprintln!("[mods] sandbox setup failed: {e}");
@@ -599,8 +610,6 @@ pub fn reload(enabled: &[String]) {
         st.prices.clear();
         st.items.clear();
         st.texture_mods.clear();
-        st.lua = Some(Arc::new(Mutex::new(SharedLua(lua.clone()))));
-        st.initialized = true;
     }
 
     for id in &order {
@@ -663,7 +672,7 @@ pub fn reload(enabled: &[String]) {
             st.conflicts.extend(ctx.conflicts.clone());
         }
         state().lock().unwrap().loaded.push(id.clone());
-        emit(EVENT_STARTUP, &[("mod", ModArg::Str(id.clone()))], 0.0);
+        emit_on(&lua, EVENT_STARTUP, &[("mod", ModArg::Str(id.clone()))], 0.0);
     }
     {
         let mut st = state().lock().unwrap();
@@ -675,6 +684,8 @@ pub fn reload(enabled: &[String]) {
             })
             .cloned()
             .collect();
+        st.lua = Some(Arc::new(Mutex::new(SharedLua(lua))));
+        st.initialized = true;
     }
     load().lock().unwrap().mod_id.clear();
 }
@@ -809,6 +820,12 @@ pub fn apply_balance(config: &mut crate::scripts::config::BalanceConfig) {
             ("shopper_spawn_cooldown", ModValue::Int(v)) => {
                 config.shopper_spawn_cooldown = *v as f64
             }
+            ("shopper_spawn_interval_night", ModValue::Float(v)) => {
+                config.shopper_spawn_interval_night = *v
+            }
+            ("shopper_spawn_interval_night", ModValue::Int(v)) => {
+                config.shopper_spawn_interval_night = *v as f64
+            }
             ("max_shoppers", ModValue::Int(v)) => config.max_shoppers = (*v).max(1) as usize,
             ("mark_chance", ModValue::Float(v)) => config.mark_chance = *v,
             ("mark_chance", ModValue::Int(v)) => config.mark_chance = *v as f64,
@@ -869,6 +886,12 @@ pub fn apply_balance(config: &mut crate::scripts::config::BalanceConfig) {
             ("candy_wait_secs", ModValue::Int(v)) => config.candy_wait_secs = *v as f64,
             ("money_at_cassa", ModValue::Int(v)) => config.money_at_cassa = *v as i32,
             ("money_at_candy", ModValue::Int(v)) => config.money_at_candy = *v as i32,
+            ("money_random_bonus_max", ModValue::Int(v)) => {
+                config.money_random_bonus_max = *v as i32
+            }
+            ("shopper_take_food_max", ModValue::Int(v)) => {
+                config.shopper_take_food_max = (*v).max(1) as i32
+            }
             ("candy_chance", ModValue::Float(v)) => config.candy_chance = *v,
             ("candy_chance", ModValue::Int(v)) => config.candy_chance = *v as f64,
             ("arcade_chance", ModValue::Float(v)) => config.arcade_chance = *v,
@@ -942,7 +965,12 @@ pub fn emit(event: &str, fields: &[(&str, ModArg)], dt: f64) -> bool {
             None => return false,
         }
     };
-    let lua = lua_arc.lock().unwrap();
+    let lua = lua_arc.lock().unwrap_or_else(|e| e.into_inner());
+    emit_on(&lua, event, fields, dt)
+}
+
+/// Выполняет обработчики на уже захваченном (или ещё приватном) VM `lua`.
+fn emit_on(lua: &Lua, event: &str, fields: &[(&str, ModArg)], dt: f64) -> bool {
     let events: Table = match lua.globals().get(EVENT_TABLE) {
         Ok(events) => events,
         Err(_) => return false,
@@ -1006,7 +1034,7 @@ pub fn emit_npc_update(fields: &[(&str, ModArg)], dt: f64) -> NpcEventResult {
             None => return NpcEventResult::default(),
         }
     };
-    let lua = lua_arc.lock().unwrap();
+    let lua = lua_arc.lock().unwrap_or_else(|e| e.into_inner());
     let events: Table = match lua.globals().get(EVENT_TABLE) {
         Ok(events) => events,
         Err(_) => return NpcEventResult::default(),

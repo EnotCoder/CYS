@@ -46,6 +46,8 @@ pub struct BalanceConfig {
     pub candy_wait_secs: f64,
     pub money_at_cassa: i32,
     pub money_at_candy: i32,
+    pub money_random_bonus_max: i32,
+    pub shopper_take_food_max: i32,
     pub candy_chance: f64,
     pub arcade_chance: f64,
     pub arcade_wait_secs: f64,
@@ -183,6 +185,15 @@ impl BalanceConfig {
         cfg.candy_wait_secs = get_f64(get("candy_wait_secs"), cfg.candy_wait_secs);
         cfg.money_at_cassa = get_i64(get("money_at_cassa"), cfg.money_at_cassa as i64) as i32;
         cfg.money_at_candy = get_i64(get("money_at_candy"), cfg.money_at_candy as i64) as i32;
+        cfg.money_random_bonus_max = get_i64(
+            get("money_random_bonus_max"),
+            cfg.money_random_bonus_max as i64,
+        ) as i32;
+        cfg.shopper_take_food_max = get_i64(
+            get("shopper_take_food_max"),
+            cfg.shopper_take_food_max as i64,
+        )
+        .max(1) as i32;
         cfg.candy_chance = get_f64(get("candy_chance"), cfg.candy_chance);
         cfg.arcade_chance = get_f64(get("arcade_chance"), cfg.arcade_chance);
         cfg.arcade_wait_secs = get_f64(get("arcade_wait_secs"), cfg.arcade_wait_secs);
@@ -254,6 +265,8 @@ impl BalanceConfig {
         t.set("candy_wait_secs", self.candy_wait_secs)?;
         t.set("money_at_cassa", self.money_at_cassa)?;
         t.set("money_at_candy", self.money_at_candy)?;
+        t.set("money_random_bonus_max", self.money_random_bonus_max)?;
+        t.set("shopper_take_food_max", self.shopper_take_food_max)?;
         t.set("candy_chance", self.candy_chance)?;
         t.set("arcade_chance", self.arcade_chance)?;
         t.set("arcade_wait_secs", self.arcade_wait_secs)?;
@@ -342,6 +355,8 @@ impl Default for BalanceConfig {
             candy_wait_secs: 3.0,
             money_at_cassa: 5,
             money_at_candy: 1,
+            money_random_bonus_max: 2,
+            shopper_take_food_max: 3,
             candy_chance: 0.2,
             arcade_chance: 0.15,
             arcade_wait_secs: 2.5,

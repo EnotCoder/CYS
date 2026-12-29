@@ -33,7 +33,6 @@ local ST_AT_STREET_ICE_CREAM = 10
 -- Тайминги и экономика живут в одном месте, чтобы балансить без правки кода.
 local CASSA_WAIT_SECS = CONFIG.cassa_wait_secs
 local CANDY_WAIT_SECS = CONFIG.candy_wait_secs
-local MONEY_AT_CASSA = CONFIG.money_at_cassa
 local MONEY_AT_CANDY = CONFIG.money_at_candy
 local CANDY_CHANCE = CONFIG.candy_chance
 local ARCADE_WAIT_SECS = CONFIG.arcade_wait_secs
@@ -203,7 +202,7 @@ function npc_update(npc, dt)
         if npc.timer <= 0 then
             -- Оплатили: освобождаем кассу, зачисляем деньги за еду
             npc:free_busy(npc.cassa_x, npc.cassa_y)
-            npc:add_money(MONEY_AT_CASSA)
+            npc:pay_cassa()
             choose_extra(npc, true, true, true)
         end
 
@@ -228,7 +227,7 @@ function npc_update(npc, dt)
         npc.timer = npc.timer - dt
         npc:set_idle()
         if npc.timer <= 0 then
-            npc:add_money(MONEY_AT_CANDY)
+            npc:add_sale_money(MONEY_AT_CANDY)
             choose_extra(npc, false, true, true)
         end
 
@@ -253,7 +252,7 @@ function npc_update(npc, dt)
         npc:set_idle()
         if npc.timer <= 0 then
             npc:free_spot()
-            npc:add_money(MONEY_AT_ARCADE)
+            npc:add_sale_money(MONEY_AT_ARCADE)
             choose_extra(npc, false, false, true)
         end
 
@@ -283,7 +282,7 @@ function npc_update(npc, dt)
         npc:set_idle()
         if npc.timer <= 0 then
             npc:free_spot()
-            npc:add_money(MONEY_AT_ICE_CREAM)
+            npc:add_sale_money(MONEY_AT_ICE_CREAM)
             go_to_exit(npc)
         end
 

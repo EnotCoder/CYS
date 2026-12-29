@@ -32,7 +32,7 @@ CONFIG = {
 
 | Parameter | Role |
 |---|---|
-| `shopper_spawn_interval`, `shopper_spawn_cooldown`, `max_shoppers` | shopper spawn rate, cooldown and limit (`ShopperManager::tick`) |
+| `shopper_spawn_interval`, `shopper_spawn_interval_night`, `shopper_spawn_cooldown`, `max_shoppers` | shopper spawn rate (day/night), cooldown and limit (`ShopperManager::tick`) |
 | `mark_chance` | chance a spawn is Mark instead of a regular shopper; at most one Mark at a time |
 | `food_regen_tick`, `food_regen_amount` | box food regeneration (`GameScene::update`) |
 | `day_cycle_secs`, `day_start_secs`, `night_start_secs`, `fade_secs` | day/night phase boundaries (seconds from 00:00) and dusk/dawn fade (`day_night.rs`) |

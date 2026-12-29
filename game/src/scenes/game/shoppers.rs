@@ -263,7 +263,13 @@ impl ShopperManager {
         config: &BalanceConfig,
         npc_script: Option<&NpcScript>,
         rival_deal_paid: bool,
+        is_night: bool,
     ) {
+        let spawn_interval = if is_night {
+            config.shopper_spawn_interval_night.max(0.0)
+        } else {
+            config.shopper_spawn_interval.max(0.0)
+        };
         self.timer += dt;
         // После ухода покупателя ждём cooldown, затем разрешаем спавн
         if self.exit_cooldown > 0.0 {
@@ -275,7 +281,7 @@ impl ShopperManager {
         }
         // Обычный спавн: магазин активен и прошло время между появлениями
         if active
-            && self.timer >= config.shopper_spawn_interval
+            && self.timer >= spawn_interval
             && self.shoppers.len() < config.max_shoppers
             && self.exit_cooldown <= 0.0
         {
@@ -356,10 +362,10 @@ mod tests {
         let config = fast_config(1.0);
         let mut manager = ShopperManager::new();
 
-        manager.tick(&mut ecs, 0.1, &walkable, true, &config, None, true);
+        manager.tick(&mut ecs, 0.1, &walkable, true, &config, None, true, false);
         assert_eq!(manager.mark_count(), 1);
 
-        manager.tick(&mut ecs, 0.1, &walkable, true, &config, None, true);
+        manager.tick(&mut ecs, 0.1, &walkable, true, &config, None, true, false);
         assert_eq!(manager.mark_count(), 1);
     }
 
@@ -371,7 +377,7 @@ mod tests {
         let mut manager = ShopperManager::new();
 
         for _ in 0..3 {
-            manager.tick(&mut ecs, 0.1, &walkable, true, &config, None, true);
+            manager.tick(&mut ecs, 0.1, &walkable, true, &config, None, true, false);
         }
         assert_eq!(manager.mark_count(), 0);
     }
@@ -386,6 +392,30 @@ mod tests {
         manager.refill(&mut ecs, &walkable, &config, 4, true);
 
         assert_eq!(manager.shoppers.len(), 4);
+    }
+
+    #[test]
+    fn night_spawn_is_slower_than_day() {
+        let mut day_ecs = ready_shop();
+        let mut night_ecs = ready_shop();
+        let walkable = load_walkable_cells();
+        let mut config = fast_config(0.0);
+        config.shopper_spawn_interval = 1.0;
+        config.shopper_spawn_interval_night = 5.0;
+        config.shopper_spawn_cooldown = 0.0;
+        config.max_shoppers = 10;
+
+        let mut day = ShopperManager::new();
+        let mut night = ShopperManager::new();
+
+        // 3.2s with interval 1.0 (day) vs 5.0 (night): day should spawn, night should not.
+        for _ in 0..32 {
+            day.tick(&mut day_ecs, 0.1, &walkable, true, &config, None, true, false);
+            night.tick(&mut night_ecs, 0.1, &walkable, true, &config, None, true, true);
+        }
+
+        assert!(day.shoppers.len() > night.shoppers.len(), "day should spawn more than night: day={} night={}", day.shoppers.len(), night.shoppers.len());
+        assert_eq!(night.shoppers.len(), 0, "night should not spawn yet within 3.2s interval=5.0");
     }
 
     #[test]

@@ -17,6 +17,7 @@ const CONFIG_PATH: &str = "assets/scripts/config.lua";
 pub struct BalanceConfig {
     // === Спавн покупателей ===
     pub shopper_spawn_interval: f64,
+    pub shopper_spawn_interval_night: f64,
     pub shopper_spawn_cooldown: f64,
     pub max_shoppers: usize,
     pub mark_chance: f64,
@@ -136,6 +137,10 @@ impl BalanceConfig {
         }
         cfg.shopper_spawn_interval =
             get_f64(get("shopper_spawn_interval"), cfg.shopper_spawn_interval);
+        cfg.shopper_spawn_interval_night = get_f64(
+            get("shopper_spawn_interval_night"),
+            cfg.shopper_spawn_interval_night,
+        );
         cfg.shopper_spawn_cooldown =
             get_f64(get("shopper_spawn_cooldown"), cfg.shopper_spawn_cooldown);
         cfg.max_shoppers = get_i64(get("max_shoppers"), cfg.max_shoppers as i64).max(1) as usize;
@@ -218,6 +223,7 @@ impl BalanceConfig {
     pub fn publish_to_lua(&self, lua: &Lua) -> mlua::Result<()> {
         let t = lua.create_table()?;
         t.set("shopper_spawn_interval", self.shopper_spawn_interval)?;
+        t.set("shopper_spawn_interval_night", self.shopper_spawn_interval_night)?;
         t.set("shopper_spawn_cooldown", self.shopper_spawn_cooldown)?;
         t.set("max_shoppers", self.max_shoppers)?;
         t.set("mark_chance", self.mark_chance)?;
@@ -311,6 +317,7 @@ impl Default for BalanceConfig {
     fn default() -> Self {
         BalanceConfig {
             shopper_spawn_interval: 2.0,
+            shopper_spawn_interval_night: 6.0,
             shopper_spawn_cooldown: 2.0,
             max_shoppers: 22,
             mark_chance: 0.05,

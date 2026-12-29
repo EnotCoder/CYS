@@ -91,11 +91,11 @@ for it.
 ## Shoppers
 
 `ShopperManager` spawns shoppers while the shop is open, at most one per
-`shopper_spawn_interval` and up to `max_shoppers`, with
-`shopper_spawn_cooldown` after a shopper leaves. A shopper spawns on the
-sidewalk at `spawn_x/spawn_y`, picks a random non-empty rack, a free register
-and optionally the candy display, an arcade machine and an ice cream stall,
-then:
+`shopper_spawn_interval` during the day and `shopper_spawn_interval_night` at
+night, up to `max_shoppers`, with `shopper_spawn_cooldown` after a shopper
+leaves. A shopper spawns on the sidewalk at `spawn_x/spawn_y`, picks a random
+non-empty rack, a free register and optionally the candy display, an arcade
+machine and an ice cream stall, then:
 
 ```
 GoingToRack → GoingToCassa → AtCassa → [GoingToCandies → AtCandies]

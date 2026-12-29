@@ -1755,6 +1755,7 @@ impl Scene for GameScene {
 
         // --- Shopper NPCs и анимации спрайтов (замирают на паузе) ---
         if !paused {
+            let is_night = self.day_night.is_night(&self.config);
             self.shoppers.tick(
                 ecs,
                 dt,
@@ -1763,6 +1764,7 @@ impl Scene for GameScene {
                 &self.config,
                 self.npc_script.as_ref(),
                 self.peter_deal_paid,
+                is_night,
             );
             self.update_animations(ecs, dt);
         }
